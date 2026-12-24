@@ -18,7 +18,7 @@ import { SupportedLanguage } from '../../common/i18n/i18n.types';
 import { coverImageExtension } from './cover-image';
 import { MUSIC_MIME_TYPE, validateMusicFile } from './music-file';
 import { TemplateMediaKind } from '@prisma/client';
-import { discardLocalTemplateMedia, localTemplateMediaEnabled, writeLocalTemplateMedia } from './local-template-media';
+import { discardLocalMedia, localMediaEnabled, writeLocalMedia } from './local-media';
 
 @Injectable()
 export class MediaService {
@@ -81,11 +81,6 @@ export class MediaService {
     } else {
       format = coverImageExtension(body, mimeType);
     }
-    if (localTemplateMediaEnabled()) {
-      const key = `${folder}/${crypto.randomUUID()}.${format.extension}`;
-      const url = await writeLocalTemplateMedia(key, body);
-      return { key, url, contentType: format.contentType };
-    }
     return this.storeMedia(folder, body, format.contentType, format.extension);
   }
 
@@ -94,8 +89,16 @@ export class MediaService {
   }
 
   private async storeMedia(folder: string, body: Buffer, contentType: string, extension: string) {
-    if (!this.eventStorageConfigured) throw new ServiceUnavailableException('Invitation media storage is not configured');
     const key = `${folder}/${crypto.randomUUID()}.${extension}`;
+    if (localMediaEnabled()) {
+      try {
+        return { key, url: await writeLocalMedia(key, body), contentType };
+      } catch {
+        this.logger.error('Could not write local invitation media');
+        throw new ServiceUnavailableException('Unable to save local invitation media');
+      }
+    }
+    if (!this.eventStorageConfigured) throw new ServiceUnavailableException('Invitation media storage is not configured');
     try {
       await this.s3Client.send(new PutObjectCommand({
         Bucket: this.bucketName, Key: key, Body: body, ContentType: contentType, ContentLength: body.length,
@@ -109,8 +112,8 @@ export class MediaService {
 
   async discardEventMedia(key: string) {
     try {
-      if (localTemplateMediaEnabled() && key.startsWith('template-library/')) {
-        await discardLocalTemplateMedia(key);
+      if (localMediaEnabled()) {
+        await discardLocalMedia(key);
         return;
       }
       await this.s3Client.send(new DeleteObjectCommand({ Bucket: this.bucketName, Key: key }));

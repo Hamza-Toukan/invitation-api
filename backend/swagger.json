@@ -669,7 +669,7 @@
     },
     "/media/local/template-library/{kind}/{filename}": {
       "get": {
-        "description": "Available on localhost when the development-only template media store is enabled.",
+        "description": "Available on localhost when local development storage is enabled.",
         "operationId": "MediaController_getLocalTemplateMedia",
         "parameters": [
           {
@@ -698,6 +698,50 @@
           }
         },
         "summary": "Open a template media file in local development",
+        "tags": [
+          "Media"
+        ]
+      }
+    },
+    "/media/local/events/{eventId}/{kind}/{filename}": {
+      "get": {
+        "description": "Opens a cover, gallery image, or MP3 stored on localhost by an invitation upload.",
+        "operationId": "MediaController_getLocalEventMedia",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filename",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Raw image or MP3 bytes."
+          },
+          "404": {
+            "description": "File not found or local media is disabled."
+          }
+        },
+        "summary": "Open an invitation media file in local development",
         "tags": [
           "Media"
         ]
