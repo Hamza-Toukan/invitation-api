@@ -23,6 +23,12 @@ npm run backend:dev
 
 ## الرفعات السابقة
 
+### تخزين وسائط الدعوة محليًا
+
+الإصلاح في [الرفعة `7198abc`](https://github.com/Hamza-Toukan/invitation-api/commit/7198abc3fdece925eaf48b75d8b600bf92e2a672).
+
+على نفس الجهاز، حط `NODE_ENV=development` و`LOCAL_TEMPLATE_MEDIA=true` في `backend/.env` وأعد تشغيل الباك إند. هذا يفعّل رفع غلاف وصور معرض وموسيقى الدعوة محليًا بالإضافة إلى مكتبة وسائط الأدمن. استخدم `PUT /events/{eventId}/design/cover` و`PUT /events/{eventId}/design/music/upload` مع `expectedRevision` من حالة المسودة. استعمل `draftUrl` للمعاينة على `localhost`. الإصلاح لا يحتاج ترحيل قاعدة بيانات.
+
 ### كتالوج القوالب والوسائط والدخول بالـOTP
 
 تغييرات الباك إند في [الرفعة `8a753de`](https://github.com/Hamza-Toukan/invitation-api/commit/8a753de3ba6c34b18f77d68a54272a41df91e325).
