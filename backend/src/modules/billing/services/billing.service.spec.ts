@@ -74,7 +74,7 @@ describe('BillingService', () => {
       guest: { count: jest.fn().mockResolvedValue(0) },
       eventGallery: { count: jest.fn().mockResolvedValue(0) },
       eventTable: { count: jest.fn().mockResolvedValue(0) },
-      invitationDesign: { findUnique: jest.fn().mockResolvedValue(null), update: jest.fn() },
+      invitationDesign: { findUnique: jest.fn().mockResolvedValue(null), create: jest.fn(), update: jest.fn() },
       $queryRaw: jest.fn().mockResolvedValue([{ id: eventId }]),
       $transaction: jest.fn((callback) => callback(mockPrisma)),
     };
@@ -282,7 +282,7 @@ describe('BillingService', () => {
   });
 
   describe('completeOrder', () => {
-    it('should atomically transition order and publish event', async () => {
+    it.each([true, false])('atomically publishes an event (saved design: %s)', async hasSavedDesign => {
       const mockOrder = {
         id: orderId,
         event_id: eventId,
@@ -301,7 +301,7 @@ describe('BillingService', () => {
 
       mockPrisma.order.findUnique.mockResolvedValue(mockOrder);
       const draftConfig = { schemaVersion: 1, heading: 'Wedding', sections: ['COVER'] };
-      mockPrisma.invitationDesign.findUnique.mockResolvedValue({ revision: 2, draftConfig });
+      mockPrisma.invitationDesign.findUnique.mockResolvedValue(hasSavedDesign ? { revision: 2, draftConfig } : null);
 
       mockPrisma.$transaction.mockImplementation(async (callback: (tx: unknown) => Promise<unknown>) => {
         const tx = {
@@ -318,6 +318,13 @@ describe('BillingService', () => {
             updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           },
           event: {
+            findUniqueOrThrow: jest.fn().mockResolvedValue({
+              event_title: mockOrder.event.event_title,
+              template: {
+                slug: 'classic-royal-wedding', category: 'WEDDING', default_config: {},
+                preview_image_url: '/api/v1/templates/assets/classic-royal-wedding.jpg',
+              },
+            }),
             updateManyAndReturn: jest.fn().mockResolvedValue([{
               cover_draft_url: 'https://cdn.example/cover.png', cover_revision: 1,
               music_draft_url: 'https://cdn.example/track.mp3', music_revision: 2,
@@ -333,9 +340,20 @@ describe('BillingService', () => {
 
       expect(result.order.status).toBe(OrderStatus.COMPLETED);
       expect(result.event?.status).toBe(EventStatus.PUBLISHED);
-      expect(mockPrisma.invitationDesign.update).toHaveBeenCalledWith({
-        where: { eventId }, data: { publishedRevision: 2, publishedConfig: draftConfig },
-      });
+      if (hasSavedDesign) {
+        expect(mockPrisma.invitationDesign.update).toHaveBeenCalledWith({
+          where: { eventId }, data: { publishedRevision: 2, publishedConfig: draftConfig },
+        });
+      } else {
+        expect(mockPrisma.invitationDesign.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            eventId, revision: 1, publishedRevision: 1,
+            publishedConfig: expect.objectContaining({
+              templateSlug: 'classic-royal-wedding', heading: mockOrder.event.event_title,
+            }),
+          }),
+        });
+      }
       expect(mockCacheService.invalidatePrefix).toHaveBeenCalled();
     });
   });

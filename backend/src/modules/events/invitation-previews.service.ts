@@ -2,9 +2,10 @@ import { ConflictException, ForbiddenException, Injectable, NotFoundException } 
 import { EventStatus, OrderStatus, Prisma, UserRole } from '@prisma/client';
 import { createHash, randomBytes } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
-import { storedInvitationDesign, type InvitationDesignSnapshot } from './invitation-design.config';
+import { editableDraftDesign, type InvitationDesignSnapshot } from './invitation-design.config';
 import { draftMusicUrl } from './invitation-music.service';
 import { galleryImages, galleryRows } from './invitation-gallery.snapshot';
+import { templateMediaFields } from './template-catalog';
 
 const PREVIEW_LIFETIME_MS = 48 * 60 * 60 * 1000;
 
@@ -12,7 +13,7 @@ export const previewInvitationFields = {
   event_title: true, event_date: true, location_name: true, location_coordinates: true, location_url: true,
   music_url: true, music_draft_url: true, music_revision: true, custom_config: true, invitationDesign: true,
   cover_draft_url: true,
-  template: { select: { slug: true, category: true, default_config: true } },
+  template: { select: { slug: true, category: true, default_config: true, preview_image_url: true, ...templateMediaFields } },
   gallery: galleryRows,
 } satisfies Prisma.EventSelect;
 
@@ -26,13 +27,15 @@ export function previewInvitationEvent(
     locationName: event.location_name,
     locationCoordinates: event.location_coordinates,
     locationUrl: event.location_url,
-    musicUrl: draftMusicUrl(event),
+    musicUrl: draftMusicUrl(event) ?? (event.music_revision ? null : design?.templateMusicUrl ?? null),
     customConfig: event.custom_config,
-    coverImageUrl: event.cover_draft_url ?? null,
+    coverImageUrl: event.cover_draft_url ?? design?.templateCoverImageUrl ?? null,
     design,
     template: {
-      slug: event.template.slug,
-      category: event.template.category,
+      slug: design?.templateSlug ?? event.template.slug,
+      category: design?.templateCategory ?? event.template.category,
+      previewImageUrl: design?.templatePreviewImageUrl === undefined
+        ? event.template.preview_image_url ?? null : design.templatePreviewImageUrl,
       config: design?.templateConfig ?? event.template.default_config,
     },
     gallery: !design || design.sections.includes('GALLERY')
@@ -93,7 +96,7 @@ export class InvitationPreviewsService {
     return {
       isPreview: true,
       expiresAt,
-      event: previewInvitationEvent(event, storedInvitationDesign(event.invitationDesign?.draftConfig)),
+      event: previewInvitationEvent(event, editableDraftDesign(event)),
     };
   }
 

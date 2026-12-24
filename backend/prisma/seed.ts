@@ -136,7 +136,7 @@ async function main() {
       slug: 'classic-royal-wedding',
       name: 'القالب الملكي الكلاسيكي (Classic Royal Wedding)',
       category: TemplateCategory.WEDDING,
-      preview_image_url: 'https://cdn.aura-invite.com/templates/classic-royal.webp',
+      preview_image_url: '/api/v1/templates/assets/classic-royal-wedding.jpg',
       default_config: {
         primaryColor: '#D4AF37', // Gold
         accentColor: '#1F2937',  // Charcoal
@@ -151,7 +151,7 @@ async function main() {
       slug: 'modern-floral-engagement',
       name: 'قالب الزهور العصرية (Modern Floral Engagement)',
       category: TemplateCategory.ENGAGEMENT,
-      preview_image_url: 'https://cdn.aura-invite.com/templates/modern-floral.webp',
+      preview_image_url: '/api/v1/templates/assets/modern-floral-engagement.jpg',
       default_config: {
         primaryColor: '#E0A96D', // Rose blush
         accentColor: '#4A5568',
@@ -166,7 +166,7 @@ async function main() {
       slug: 'golden-excellence-graduation',
       name: 'قالب التميز الذهبي (Golden Excellence Graduation)',
       category: TemplateCategory.GRADUATION,
-      preview_image_url: 'https://cdn.aura-invite.com/templates/golden-graduation.webp',
+      preview_image_url: '/api/v1/templates/assets/golden-excellence-graduation.jpg',
       default_config: {
         primaryColor: '#2563EB', // Sapphire Blue
         accentColor: '#F59E0B',  // Gold

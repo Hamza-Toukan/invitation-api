@@ -1,8 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { EventStatus } from '@prisma/client';
+import { EventStatus, TemplateCategory } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import { ArrayNotEmpty, ArrayUnique, IsArray, IsIn, IsInt, IsNotEmpty, IsString, Matches, MaxLength, Min, ValidateIf } from 'class-validator';
-import { DESIGN_FONTS, DESIGN_SECTIONS, DESIGN_TEMPLATE_SLUGS, DESIGN_TEXT_LIMITS, FEATURE_TEXT_LIMIT, HEX_COLOR, type DesignFont, type DesignSection } from '../invitation-design.config';
+import { DESIGN_FONTS, DESIGN_SECTIONS, DESIGN_TEXT_LIMITS, FEATURE_TEXT_LIMIT, HEX_COLOR, type DesignFont, type DesignSection } from '../invitation-design.config';
 
 export class PublishInvitationDesignDto {
   @ApiProperty({ example: 1, minimum: 0, description: 'Revision returned by the design or preview endpoint.' })
@@ -78,7 +78,11 @@ export class SaveInvitationDesignDto extends PublishInvitationDesignDto {
 
 export class InvitationDesignSnapshotDto {
   @ApiProperty({ example: 1 }) schemaVersion: number;
-  @ApiProperty({ enum: [...DESIGN_TEMPLATE_SLUGS] }) templateSlug: string;
+  @ApiProperty({ example: 'classic-royal-wedding' }) templateSlug: string;
+  @ApiPropertyOptional({ enum: TemplateCategory }) templateCategory?: TemplateCategory;
+  @ApiPropertyOptional({ type: String, nullable: true, description: 'Snapshot of the template cover reference. Use event.template.previewImageUrl for rendering.' }) templatePreviewImageUrl?: string | null;
+  @ApiPropertyOptional({ type: String, format: 'uri', nullable: true, description: 'Default cover captured with the template design.' }) templateCoverImageUrl?: string | null;
+  @ApiPropertyOptional({ type: String, format: 'uri', nullable: true, description: 'Default music captured with the template design.' }) templateMusicUrl?: string | null;
   @ApiProperty({ type: 'object', additionalProperties: true }) templateConfig: unknown;
   @ApiProperty({ example: 'حفل زفاف أحمد وسارة' }) heading: string;
   @ApiProperty() welcomeMessage: string;

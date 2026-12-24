@@ -12,6 +12,7 @@ import cors from '@fastify/cors';
 import { AppModule, ObserveInstrument } from './app.module';
 import { COVER_IMAGE_MIME_TYPES, MAX_COVER_IMAGE_BYTES } from './modules/media/cover-image';
 import { MUSIC_MIME_TYPE, MAX_MUSIC_BYTES } from './modules/media/music-file';
+import { localMediaEnabled } from './modules/media/local-media';
 
 // Polyfill BigInt serialization for JSON responses (used in EventAnalytics, AuditLog, SystemErrorLog)
 (BigInt.prototype as unknown as { toJSON: (this: bigint) => string }).toJSON =
@@ -149,7 +150,7 @@ async function bootstrap() {
 
 
   const port = process.env.PORT ? Number.parseInt(process.env.PORT, 10) : 3000;
-  const host = process.env.HOST ?? '0.0.0.0';
+  const host = localMediaEnabled() ? '127.0.0.1' : process.env.HOST ?? '0.0.0.0';
 
   await app.listen(port, host);
   logger.log(`🚀 Application is running on: http://${host}:${port}/api/v1`);

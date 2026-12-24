@@ -79,6 +79,7 @@ describe('EventsService', () => {
     it('should create event in DRAFT status with template and initial RSVP summary', async () => {
       mockPrisma.template.findUnique.mockResolvedValue({
         id: mockTemplateId,
+        is_active: true,
         default_config: { color: 'blue' },
       });
       mockPrisma.event.create.mockResolvedValue({

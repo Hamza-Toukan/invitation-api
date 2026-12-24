@@ -1,6 +1,6 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { UserRole } from '@prisma/client';
+import { OtpPurpose, Prisma, User, UserRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { OtpService } from './otp.service';
 import { SendOtpDto, VerifyOtpDto } from './dto';
@@ -20,25 +20,42 @@ export class AuthService {
     private readonly jwtService: JwtService,
   ) {}
 
-  /**
-   * Dispatches an OTP verification code to the normalized phone number.
-   */
-  async sendOtp(dto: SendOtpDto): Promise<SendOtpResponseDto> {
-    const normalizedPhone = normalizePhoneNumber(dto.phoneNumber);
-    return this.otpService.sendOtp(normalizedPhone);
+  async sendLoginOtp(dto: SendOtpDto): Promise<SendOtpResponseDto> {
+    const phoneNumber = normalizePhoneNumber(dto.phoneNumber);
+    await this.findLoginUser(phoneNumber);
+    return this.otpService.sendOtp(phoneNumber, OtpPurpose.LOGIN);
   }
 
-  /**
-   * Verifies the OTP code. If valid, registers the user if new, or logs them in.
-   * Generates JWT Access and Refresh tokens.
-   */
-  async verifyOtp(dto: VerifyOtpDto): Promise<VerifyOtpResponseDto> {
-    const normalizedPhone = normalizePhoneNumber(dto.phoneNumber);
+  async sendSignupOtp(dto: SendOtpDto): Promise<SendOtpResponseDto> {
+    const phoneNumber = normalizePhoneNumber(dto.phoneNumber);
+    await this.requireNewPhone(phoneNumber);
+    return this.otpService.sendOtp(phoneNumber, OtpPurpose.SIGNUP);
+  }
 
-    // Verify OTP validity, attempts, and expiry
-    await this.otpService.verifyOtp(normalizedPhone, dto.code);
+  async verifySignupOtp(dto: VerifyOtpDto): Promise<VerifyOtpResponseDto> {
+    const phoneNumber = normalizePhoneNumber(dto.phoneNumber);
+    await this.requireNewPhone(phoneNumber);
+    await this.otpService.verifyOtp(phoneNumber, dto.code, OtpPurpose.SIGNUP);
 
-    // Check if phone number is a designated admin phone
+    let user: User;
+    try {
+      user = await this.prisma.user.create({
+        data: { phone_number: phoneNumber, role: UserRole.HOST },
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('This phone number is already registered. Please log in.');
+      }
+      throw error;
+    }
+    return this.issueTokens(user);
+  }
+
+  async verifyLoginOtp(dto: VerifyOtpDto): Promise<VerifyOtpResponseDto> {
+    const phoneNumber = normalizePhoneNumber(dto.phoneNumber);
+    let user = await this.findLoginUser(phoneNumber);
+    await this.otpService.verifyOtp(phoneNumber, dto.code, OtpPurpose.LOGIN);
+
     const adminPhones = (
       process.env.ADMIN_PHONE_NUMBERS ?? ''
     )
@@ -46,24 +63,7 @@ export class AuthService {
       .map((p) => normalizePhoneNumber(p.trim()))
       .filter(Boolean);
 
-    const isAdminPhone = adminPhones.includes(normalizedPhone);
-
-    // Find or create user
-    let user = await this.prisma.user.findUnique({
-      where: { phone_number: normalizedPhone },
-    });
-
-    if (!user) {
-      user = await this.prisma.user.create({
-        data: {
-          phone_number: normalizedPhone,
-          role: isAdminPhone ? UserRole.ADMIN : UserRole.HOST,
-          name: isAdminPhone ? 'System Administrator' : null,
-          email: isAdminPhone ? 'admin@aura-invite.com' : null,
-        },
-      });
-    } else if (isAdminPhone && user.role === UserRole.HOST) {
-      // Correct existing record if previously created with default HOST role
+    if (user.role === UserRole.HOST && adminPhones.includes(phoneNumber)) {
       user = await this.prisma.user.update({
         where: { id: user.id },
         data: {
@@ -71,8 +71,28 @@ export class AuthService {
         },
       });
     }
+    return this.issueTokens(user);
+  }
 
-    // Generate JWT access & refresh tokens
+  private async findLoginUser(phoneNumber: string): Promise<User> {
+    const user = await this.prisma.user.findUnique({ where: { phone_number: phoneNumber } });
+    if (!user) {
+      throw new NotFoundException('This phone number is not registered. Please sign up.');
+    }
+    return user;
+  }
+
+  private async requireNewPhone(phoneNumber: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { phone_number: phoneNumber },
+      select: { id: true },
+    });
+    if (user) {
+      throw new ConflictException('This phone number is already registered. Please log in.');
+    }
+  }
+
+  private issueTokens(user: User): VerifyOtpResponseDto {
     const payload: JwtPayload = {
       sub: user.id,
       phoneNumber: user.phone_number,

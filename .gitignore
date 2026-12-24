@@ -48,6 +48,7 @@ coverage/
 # temp directory
 .temp
 .tmp
+.local-template-media/
 
 # Runtime data
 pids

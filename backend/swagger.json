@@ -255,8 +255,8 @@
     },
     "/auth/otp/send": {
       "post": {
-        "description": "Generates a cryptographically secure 6-digit OTP code, stores its hash, and dispatches it via SMS/WhatsApp. Has a 60-second anti-spam cooldown.",
-        "operationId": "AuthController_sendOtp",
+        "description": "Use this from the login page. Sends a six-digit code through the configured provider. An unregistered number must use /auth/signup/otp/send. The resend cooldown is shared by phone number.",
+        "operationId": "AuthController_sendLoginOtp",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -274,7 +274,34 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SendOtpResponseDto"
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "timestamp",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "example": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SendOtpResponseDto"
+                    }
+                  }
                 }
               }
             }
@@ -282,11 +309,17 @@
           "400": {
             "description": "Validation failed: Invalid phone number format"
           },
+          "404": {
+            "description": "Phone number is not registered. Offer the signup page."
+          },
           "429": {
-            "description": "Too Many Requests: Cooldown active"
+            "description": "Resend cooldown or request rate limit active"
+          },
+          "503": {
+            "description": "OTP delivery is unavailable"
           }
         },
-        "summary": "Send OTP verification code to phone number",
+        "summary": "Send a login OTP to a registered phone",
         "tags": [
           "Auth"
         ]
@@ -294,8 +327,8 @@
     },
     "/auth/otp/verify": {
       "post": {
-        "description": "Verifies the 6-digit OTP code against the latest active verification record. Automatically registers new users with HOST role or authenticates existing users, issuing JWT Access and Refresh tokens.",
-        "operationId": "AuthController_verifyOtp",
+        "description": "Verifies the latest unused login code and returns access and refresh tokens plus the existing account profile and role. Use /auth/signup/otp/verify to create an account.",
+        "operationId": "AuthController_verifyLoginOtp",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -313,16 +346,190 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VerifyOtpResponseDto"
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "timestamp",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "example": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/VerifyOtpResponseDto"
+                    }
+                  }
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid code, expired OTP, or maximum attempts exceeded"
+            "description": "Invalid input, wrong code or purpose, expired or used OTP, or maximum attempts exceeded"
+          },
+          "404": {
+            "description": "Phone number is not registered. Offer the signup page."
+          },
+          "429": {
+            "description": "Request rate limit active"
           }
         },
-        "summary": "Verify OTP code and issue JWT tokens",
+        "summary": "Verify a login OTP and sign in",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/auth/signup/otp/send": {
+      "post": {
+        "description": "Use this from the signup page. Sends a six-digit signup code through the configured provider. The resend cooldown is shared by phone number.",
+        "operationId": "AuthController_sendSignupOtp",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendOtpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signup OTP sent successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "timestamp",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "example": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SendOtpResponseDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid phone number format"
+          },
+          "409": {
+            "description": "Phone number is already registered. Offer the login page."
+          },
+          "429": {
+            "description": "Resend cooldown or request rate limit active"
+          },
+          "503": {
+            "description": "OTP delivery is unavailable"
+          }
+        },
+        "summary": "Send a signup OTP to a new phone",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/auth/signup/otp/verify": {
+      "post": {
+        "description": "Verifies the latest unused signup code and creates a HOST account with access and refresh tokens. Use PATCH /auth/profile with the access token to save the name and email.",
+        "operationId": "AuthController_verifySignupOtp",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyOtpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Host account created and signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "timestamp",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "example": 201
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/VerifyOtpResponseDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, wrong code or purpose, expired or used OTP, or maximum attempts exceeded"
+          },
+          "409": {
+            "description": "Phone number is already registered. Offer the login page."
+          },
+          "429": {
+            "description": "Request rate limit active"
+          }
+        },
+        "summary": "Verify a signup OTP and create a host account",
         "tags": [
           "Auth"
         ]
@@ -339,7 +546,34 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserProfileDto"
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "timestamp",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "example": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/UserProfileDto"
+                    }
+                  }
                 }
               }
             }
@@ -383,7 +617,34 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserProfileDto"
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "timestamp",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "example": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/UserProfileDto"
+                    }
+                  }
                 }
               }
             }
@@ -403,6 +664,86 @@
         "summary": "Update current authenticated user profile",
         "tags": [
           "Auth"
+        ]
+      }
+    },
+    "/media/local/template-library/{kind}/{filename}": {
+      "get": {
+        "description": "Available on localhost when local development storage is enabled.",
+        "operationId": "MediaController_getLocalTemplateMedia",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filename",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Raw image or MP3 bytes."
+          },
+          "404": {
+            "description": "File not found or local media is disabled."
+          }
+        },
+        "summary": "Open a template media file in local development",
+        "tags": [
+          "Media"
+        ]
+      }
+    },
+    "/media/local/events/{eventId}/{kind}/{filename}": {
+      "get": {
+        "description": "Opens a cover, gallery image, or MP3 stored on localhost by an invitation upload.",
+        "operationId": "MediaController_getLocalEventMedia",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filename",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Raw image or MP3 bytes."
+          },
+          "404": {
+            "description": "File not found or local media is disabled."
+          }
+        },
+        "summary": "Open an invitation media file in local development",
+        "tags": [
+          "Media"
         ]
       }
     },
@@ -794,7 +1135,7 @@
     },
     "/templates": {
       "get": {
-        "description": "Returns available design templates filtered optionally by category (WEDDING, ENGAGEMENT, GRADUATION).",
+        "description": "Unified catalog of selectable templates, including the seven wedding designs from the public gallery. Returns localized card copy, an image URL, and a read-only preview path. Filter by WEDDING, ENGAGEMENT, or GRADUATION.",
         "operationId": "TemplatesController_getActiveTemplates",
         "parameters": [
           {
@@ -813,10 +1154,130 @@
         ],
         "responses": {
           "200": {
-            "description": "List of active templates"
+            "description": "Result in the standard API response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "statusCode": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CatalogTemplateDto"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown category."
           }
         },
         "summary": "List active invitation templates",
+        "tags": [
+          "Templates"
+        ]
+      }
+    },
+    "/templates/assets/{filename}": {
+      "get": {
+        "description": "Public image for a platform template. Use the previewImageUrl returned by the catalog.",
+        "operationId": "TemplatesController_getImage",
+        "parameters": [
+          {
+            "name": "filename",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Template image",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Image is not in the bundled template catalog."
+          }
+        },
+        "summary": "Download a bundled template image",
+        "tags": [
+          "Templates"
+        ]
+      }
+    },
+    "/templates/{slugOrId}/preview": {
+      "get": {
+        "description": "Returns a renderable sample using the same event, design and media fields as invitation previews. The sample date and location are illustrative. This route has no guest account and cannot accept RSVP.",
+        "operationId": "TemplatesController_preview",
+        "parameters": [
+          {
+            "name": "slugOrId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Result in the standard API response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "statusCode": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CatalogPreviewDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Active template not found."
+          }
+        },
+        "summary": "Preview a template before creating an event",
         "tags": [
           "Templates"
         ]
@@ -838,7 +1299,32 @@
         ],
         "responses": {
           "200": {
-            "description": "Template details"
+            "description": "Result in the standard API response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "statusCode": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CatalogTemplateDetailDto"
+                    }
+                  }
+                }
+              }
+            }
           },
           "404": {
             "description": "Template not found"
@@ -1237,7 +1723,7 @@
             }
           },
           "400": {
-            "description": "Invalid request or the event template is unsupported (DESIGN_TEMPLATE_UNSUPPORTED)."
+            "description": "Invalid request."
           },
           "401": {
             "description": "Missing or invalid Bearer token."
@@ -1315,7 +1801,7 @@
             }
           },
           "400": {
-            "description": "Invalid input, unsupported template (DESIGN_TEMPLATE_UNSUPPORTED), or an option unavailable for this template (DESIGN_OPTION_UNSUPPORTED)."
+            "description": "Invalid input or an option unavailable for this template (DESIGN_OPTION_UNSUPPORTED)."
           },
           "401": {
             "description": "Missing or invalid Bearer token."
@@ -1388,7 +1874,7 @@
             }
           },
           "400": {
-            "description": "Invalid request or the event template is unsupported (DESIGN_TEMPLATE_UNSUPPORTED)."
+            "description": "Invalid request."
           },
           "401": {
             "description": "Missing or invalid Bearer token."
@@ -1406,6 +1892,159 @@
           }
         ],
         "summary": "Preview the latest invitation design draft",
+        "tags": [
+          "Invitation Design"
+        ]
+      }
+    },
+    "/events/{eventId}/design/full-preview": {
+      "get": {
+        "description": "Returns the same invitation layout data available to guests, using the saved draft text, colors, cover, music and ordered gallery. Available to the host or administrator. Returns a previewVersion for publish-all and includes no guest data.",
+        "operationId": "InvitationDesignController_fullPreview",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Result in the standard API response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "example": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/FullInvitationPreviewDto"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token."
+          },
+          "403": {
+            "description": "Event management access or the required plan feature is missing (PLAN_FEATURE_REQUIRED)."
+          },
+          "404": {
+            "description": "Event not found."
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Preview the complete invitation before publishing",
+        "tags": [
+          "Invitation Design"
+        ]
+      }
+    },
+    "/events/{eventId}/design/publish-all": {
+      "post": {
+        "description": "Send previewVersion from full-preview. Applies the saved text, colors, cover, music and ordered gallery atomically on the existing guest links. Requires an active published event. First publication still happens through checkout approval.",
+        "operationId": "InvitationDesignController_publishAll",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishFullInvitationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Result in the standard API response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "example": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PublishedFullInvitationDto"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid payload or the gallery exceeds the plan limit (PLAN_GALLERY_LIMIT_EXCEEDED)."
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token."
+          },
+          "403": {
+            "description": "Event management access or the required plan feature is missing (PLAN_FEATURE_REQUIRED)."
+          },
+          "404": {
+            "description": "Event not found."
+          },
+          "409": {
+            "description": "The preview changed (INVITATION_PREVIEW_CONFLICT) or the invitation is not active and published."
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Publish the reviewed invitation in one operation",
         "tags": [
           "Invitation Design"
         ]
@@ -1468,7 +2107,7 @@
             }
           },
           "400": {
-            "description": "Invalid request or the event template is unsupported (DESIGN_TEMPLATE_UNSUPPORTED)."
+            "description": "Invalid request."
           },
           "401": {
             "description": "Missing or invalid Bearer token."
@@ -1496,7 +2135,7 @@
     },
     "/templates/{slugOrId}/design-options": {
       "get": {
-        "description": "Returns per-template design defaults, editable text fields and lengths, colors, fonts and ordered section choices. Supports classic-royal-wedding, modern-floral-engagement and golden-excellence-graduation. GALLERY requires PHOTO_GALLERY at publication.",
+        "description": "Returns the active template’s default text, palette and font plus its category-specific editor choices and ordered sections. GALLERY requires PHOTO_GALLERY at publication.",
         "operationId": "TemplateDesignOptionsController_options",
         "parameters": [
           {
@@ -1538,9 +2177,6 @@
                 }
               }
             }
-          },
-          "400": {
-            "description": "Template is outside the editor scope (DESIGN_TEMPLATE_UNSUPPORTED)."
           },
           "404": {
             "description": "Active template not found."
@@ -3553,6 +4189,9 @@
                                   "$ref": "#/components/schemas/InvitationDesignSnapshotDto"
                                 }
                               ]
+                            },
+                            "template": {
+                              "$ref": "#/components/schemas/PreviewTemplateDto"
                             },
                             "coverImageUrl": {
                               "type": "string",
@@ -8807,6 +9446,358 @@
           "Admin - Audio Library"
         ]
       }
+    },
+    "/admin/media": {
+      "get": {
+        "description": "Lists uploaded template images, covers, or music by kind, newest first. Public URLs can be previewed in the dashboard.",
+        "operationId": "AdminTemplateMediaController_list",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "TEMPLATE_IMAGE",
+                "COVER_IMAGE",
+                "MUSIC"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1,
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Object"
+                }
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30,
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Object"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Result in the standard API response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "statusCode": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TemplateMediaPageDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid media kind or pagination."
+          },
+          "401": {
+            "description": "Missing or invalid JWT."
+          },
+          "403": {
+            "description": "Administrator access required."
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Browse the central media library",
+        "tags": [
+          "Admin - Media Library"
+        ]
+      },
+      "post": {
+        "description": "Send raw file bytes and supply kind and label as query parameters. TEMPLATE_IMAGE and COVER_IMAGE accept JPEG, PNG, or WebP up to 5 MiB. MUSIC accepts MP3 up to 8 MiB. The API stores the file in R2 or in the local development store when enabled and returns an asset ID for template linking.",
+        "operationId": "AdminTemplateMediaController_upload",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "TEMPLATE_IMAGE",
+                "COVER_IMAGE",
+                "MUSIC"
+              ]
+            }
+          },
+          {
+            "name": "label",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "maxLength": 120,
+              "example": "Royal wedding cover",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "audio/mpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Result in the standard API response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "statusCode": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TemplateMediaAssetDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameters or file bytes do not match the content type."
+          },
+          "401": {
+            "description": "Missing or invalid JWT."
+          },
+          "403": {
+            "description": "Administrator access required."
+          },
+          "413": {
+            "description": "File exceeds the size limit."
+          },
+          "415": {
+            "description": "Send raw bytes with a supported Content-Type for the selected kind."
+          },
+          "503": {
+            "description": "R2 upload is unavailable or not configured."
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Upload reusable template media",
+        "tags": [
+          "Admin - Media Library"
+        ]
+      }
+    },
+    "/admin/templates/{id}/media": {
+      "get": {
+        "operationId": "AdminTemplateMediaLinksController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Result in the standard API response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "statusCode": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TemplateMediaLinksDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid JWT."
+          },
+          "403": {
+            "description": "Administrator access required."
+          },
+          "404": {
+            "description": "Template or media asset not found."
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Read the media linked to a template",
+        "tags": [
+          "Admin - Media Library"
+        ]
+      },
+      "patch": {
+        "description": "Omitted slots retain their value. Send null to unlink a slot. Only IDs from this library with the matching kind can be linked. Updates are visible in the template preview. Invitation designs that already have a saved version keep their media defaults.",
+        "operationId": "AdminTemplateMediaLinksController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTemplateMediaDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Result in the standard API response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "statusCode": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TemplateMediaLinksDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Empty update, invalid ID, or TEMPLATE_MEDIA_KIND_MISMATCH."
+          },
+          "401": {
+            "description": "Missing or invalid JWT."
+          },
+          "403": {
+            "description": "Administrator access required."
+          },
+          "404": {
+            "description": "Template or media asset not found."
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Link or unlink media on a template",
+        "tags": [
+          "Admin - Media Library"
+        ]
+      }
     }
   },
   "info": {
@@ -8844,19 +9835,6 @@
       }
     },
     "schemas": {
-      "SendOtpDto": {
-        "type": "object",
-        "properties": {
-          "phoneNumber": {
-            "type": "string",
-            "description": "Phone number in Jordanian national format (079xxxxxxx, 078xxxxxxx, 077xxxxxxx) or international E.164 format (+96279xxxxxxx)",
-            "example": "0791234567"
-          }
-        },
-        "required": [
-          "phoneNumber"
-        ]
-      },
       "SendOtpResponseDto": {
         "type": "object",
         "properties": {
@@ -8880,25 +9858,17 @@
           "expiresInSeconds"
         ]
       },
-      "VerifyOtpDto": {
+      "SendOtpDto": {
         "type": "object",
         "properties": {
           "phoneNumber": {
             "type": "string",
-            "description": "Phone number in Jordanian national format (079xxxxxxx) or international E.164 format (+96279xxxxxxx)",
+            "description": "Phone number in Jordanian national format (079xxxxxxx, 078xxxxxxx, 077xxxxxxx) or international E.164 format (+96279xxxxxxx)",
             "example": "0791234567"
-          },
-          "code": {
-            "type": "string",
-            "description": "6-digit verification code received via SMS/WhatsApp",
-            "example": "123456",
-            "minLength": 6,
-            "maxLength": 6
           }
         },
         "required": [
-          "phoneNumber",
-          "code"
+          "phoneNumber"
         ]
       },
       "UserProfileDto": {
@@ -8959,6 +9929,27 @@
           "accessToken",
           "refreshToken",
           "user"
+        ]
+      },
+      "VerifyOtpDto": {
+        "type": "object",
+        "properties": {
+          "phoneNumber": {
+            "type": "string",
+            "description": "Phone number in Jordanian national format (079xxxxxxx) or international E.164 format (+96279xxxxxxx)",
+            "example": "0791234567"
+          },
+          "code": {
+            "type": "string",
+            "description": "6-digit verification code received via SMS/WhatsApp",
+            "example": "123456",
+            "minLength": 6,
+            "maxLength": 6
+          }
+        },
+        "required": [
+          "phoneNumber",
+          "code"
         ]
       },
       "UpdateProfileDto": {
@@ -9450,73 +10441,86 @@
           "imageUrl"
         ]
       },
-      "AudioLibraryTrackDto": {
+      "CatalogTemplateDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid"
           },
-          "title": {
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "subtitleAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "subtitleEn": {
+            "type": "string",
+            "nullable": true
+          },
+          "slug": {
             "type": "string"
           },
           "category": {
             "type": "string",
-            "example": "wedding"
+            "enum": [
+              "WEDDING",
+              "ENGAGEMENT",
+              "GRADUATION"
+            ]
           },
-          "file_url": {
-            "type": "string",
-            "format": "uri"
-          },
-          "duration_seconds": {
-            "type": "number",
-            "example": 26
-          },
-          "previewUrl": {
+          "previewImageUrl": {
             "type": "string",
             "format": "uri",
-            "description": "Playable audio URL for listening without selecting the track."
+            "nullable": true
           },
-          "licenseUrl": {
+          "defaultCoverUrl": {
             "type": "string",
+            "format": "uri",
+            "nullable": true
+          },
+          "defaultMusicUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true
+          },
+          "preview_image_url": {
+            "type": "string",
+            "format": "uri",
             "nullable": true,
-            "format": "uri",
-            "description": "CC0 for the original bundled recording. Catalog entries added by administrators may have separate terms."
+            "description": "Alias retained for existing integrations."
+          },
+          "previewPath": {
+            "type": "string",
+            "example": "/api/v1/templates/classic-royal-wedding/preview"
+          },
+          "default_config": {
+            "type": "object",
+            "additionalProperties": true
           }
         },
         "required": [
           "id",
-          "title",
+          "name",
+          "nameAr",
+          "nameEn",
+          "subtitleAr",
+          "subtitleEn",
+          "slug",
           "category",
-          "file_url",
-          "duration_seconds",
-          "previewUrl",
-          "licenseUrl"
-        ]
-      },
-      "InvitationPreviewLinkDto": {
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": "string",
-            "example": "pv_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-            "description": "Opaque secret for opening the preview. Creating a new link replaces the previous one."
-          },
-          "previewPath": {
-            "type": "string",
-            "example": "/api/v1/invitation-previews/pv_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-            "description": "Path on the API origin that returns the read-only preview JSON. A web client can use the token in its own preview page."
-          },
-          "expiresAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "UTC expiry. Every newly issued link is valid for up to 48 hours."
-          }
-        },
-        "required": [
-          "token",
+          "previewImageUrl",
+          "defaultCoverUrl",
+          "defaultMusicUrl",
+          "preview_image_url",
           "previewPath",
-          "expiresAt"
+          "default_config"
         ]
       },
       "InvitationDesignSnapshotDto": {
@@ -9528,11 +10532,32 @@
           },
           "templateSlug": {
             "type": "string",
+            "example": "classic-royal-wedding"
+          },
+          "templateCategory": {
+            "type": "string",
             "enum": [
-              "classic-royal-wedding",
-              "modern-floral-engagement",
-              "golden-excellence-graduation"
+              "WEDDING",
+              "ENGAGEMENT",
+              "GRADUATION"
             ]
+          },
+          "templatePreviewImageUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Snapshot of the template cover reference. Use event.template.previewImageUrl for rendering."
+          },
+          "templateCoverImageUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "Default cover captured with the template design."
+          },
+          "templateMusicUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "Default music captured with the template design."
           },
           "templateConfig": {
             "type": "object",
@@ -9622,6 +10647,12 @@
               "GRADUATION"
             ]
           },
+          "previewImageUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "Default template image, suitable as a fallback when coverImageUrl is missing."
+          },
           "config": {
             "type": "object",
             "additionalProperties": true,
@@ -9631,6 +10662,7 @@
         "required": [
           "slug",
           "category",
+          "previewImageUrl",
           "config"
         ]
       },
@@ -9684,13 +10716,14 @@
           "musicUrl": {
             "type": "string",
             "format": "uri",
-            "nullable": true
+            "nullable": true,
+            "description": "Invitation music or template default when the host has not selected music or silence."
           },
           "coverImageUrl": {
             "type": "string",
             "format": "uri",
             "nullable": true,
-            "description": "Cover image saved to the draft."
+            "description": "Invitation cover image or the linked template cover."
           },
           "customConfig": {
             "type": "object",
@@ -9728,6 +10761,188 @@
           "design",
           "template",
           "gallery"
+        ]
+      },
+      "CatalogPreviewDto": {
+        "type": "object",
+        "properties": {
+          "isPreview": {
+            "type": "boolean",
+            "example": true
+          },
+          "rsvpOpen": {
+            "type": "boolean",
+            "example": false
+          },
+          "event": {
+            "$ref": "#/components/schemas/PreviewEventDto"
+          }
+        },
+        "required": [
+          "isPreview",
+          "rsvpOpen",
+          "event"
+        ]
+      },
+      "CatalogTemplateDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "subtitleAr": {
+            "type": "string",
+            "nullable": true
+          },
+          "subtitleEn": {
+            "type": "string",
+            "nullable": true
+          },
+          "slug": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "WEDDING",
+              "ENGAGEMENT",
+              "GRADUATION"
+            ]
+          },
+          "previewImageUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true
+          },
+          "defaultCoverUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true
+          },
+          "defaultMusicUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true
+          },
+          "preview_image_url": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "Alias retained for existing integrations."
+          },
+          "previewPath": {
+            "type": "string",
+            "example": "/api/v1/templates/classic-royal-wedding/preview"
+          },
+          "default_config": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "is_active": {
+            "type": "boolean",
+            "example": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "nameAr",
+          "nameEn",
+          "subtitleAr",
+          "subtitleEn",
+          "slug",
+          "category",
+          "previewImageUrl",
+          "defaultCoverUrl",
+          "defaultMusicUrl",
+          "preview_image_url",
+          "previewPath",
+          "default_config",
+          "is_active",
+          "createdAt"
+        ]
+      },
+      "AudioLibraryTrackDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "example": "wedding"
+          },
+          "file_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "duration_seconds": {
+            "type": "number",
+            "example": 26
+          },
+          "previewUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "Playable audio URL for listening without selecting the track."
+          },
+          "licenseUrl": {
+            "type": "string",
+            "nullable": true,
+            "format": "uri",
+            "description": "CC0 for the original bundled recording. Catalog entries added by administrators may have separate terms."
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "category",
+          "file_url",
+          "duration_seconds",
+          "previewUrl",
+          "licenseUrl"
+        ]
+      },
+      "InvitationPreviewLinkDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "example": "pv_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "description": "Opaque secret for opening the preview. Creating a new link replaces the previous one."
+          },
+          "previewPath": {
+            "type": "string",
+            "example": "/api/v1/invitation-previews/pv_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "description": "Path on the API origin that returns the read-only preview JSON. A web client can use the token in its own preview page."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "UTC expiry. Every newly issued link is valid for up to 48 hours."
+          }
+        },
+        "required": [
+          "token",
+          "previewPath",
+          "expiresAt"
         ]
       },
       "InvitationPreviewDto": {
@@ -9895,6 +11110,192 @@
           "isPreview",
           "revision",
           "event"
+        ]
+      },
+      "RsvpQuestionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string",
+            "example": "Which meal would you prefer?"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "TEXT",
+              "SINGLE_CHOICE",
+              "YES_NO"
+            ]
+          },
+          "required": {
+            "type": "boolean",
+            "example": true
+          },
+          "options": {
+            "example": [
+              "Vegetarian",
+              "Chicken"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "type",
+          "required",
+          "options"
+        ]
+      },
+      "FullPreviewEventDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "Wedding of Sara and Omar"
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "locationName": {
+            "type": "string",
+            "nullable": true
+          },
+          "locationCoordinates": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "locationUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true
+          },
+          "musicUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "Invitation music or template default when the host has not selected music or silence."
+          },
+          "coverImageUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "Invitation cover image or the linked template cover."
+          },
+          "customConfig": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "design": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvitationDesignSnapshotDto"
+              }
+            ]
+          },
+          "template": {
+            "$ref": "#/components/schemas/PreviewTemplateDto"
+          },
+          "gallery": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewImageDto"
+            }
+          },
+          "rsvpDeadline": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "rsvpQuestions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RsvpQuestionDto"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "date",
+          "locationName",
+          "locationCoordinates",
+          "locationUrl",
+          "musicUrl",
+          "coverImageUrl",
+          "customConfig",
+          "design",
+          "template",
+          "gallery",
+          "rsvpDeadline",
+          "rsvpQuestions"
+        ]
+      },
+      "FullInvitationPreviewDto": {
+        "type": "object",
+        "properties": {
+          "isPreview": {
+            "type": "boolean",
+            "example": true
+          },
+          "canPublish": {
+            "type": "boolean",
+            "description": "True when the active invitation and current plan allow this draft to be published."
+          },
+          "previewVersion": {
+            "type": "string",
+            "description": "Version of the complete preview. Pass it back unchanged to publish."
+          },
+          "event": {
+            "$ref": "#/components/schemas/FullPreviewEventDto"
+          }
+        },
+        "required": [
+          "isPreview",
+          "canPublish",
+          "previewVersion",
+          "event"
+        ]
+      },
+      "PublishedFullInvitationDto": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "previewVersion": {
+            "type": "string",
+            "description": "Version of the draft that was published."
+          }
+        },
+        "required": [
+          "eventId",
+          "previewVersion"
+        ]
+      },
+      "PublishFullInvitationDto": {
+        "type": "object",
+        "properties": {
+          "previewVersion": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Version returned by the complete preview endpoint."
+          }
+        },
+        "required": [
+          "previewVersion"
         ]
       },
       "PublishInvitationDesignDto": {
@@ -10666,48 +12067,6 @@
         },
         "required": [
           "qrCodeHash"
-        ]
-      },
-      "RsvpQuestionDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "label": {
-            "type": "string",
-            "example": "Which meal would you prefer?"
-          },
-          "type": {
-            "type": "string",
-            "enum": [
-              "TEXT",
-              "SINGLE_CHOICE",
-              "YES_NO"
-            ]
-          },
-          "required": {
-            "type": "boolean",
-            "example": true
-          },
-          "options": {
-            "example": [
-              "Vegetarian",
-              "Chicken"
-            ],
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "label",
-          "type",
-          "required",
-          "options"
         ]
       },
       "RsvpAnswerDto": {
@@ -12989,6 +14348,144 @@
           "isActive": {
             "type": "boolean",
             "example": true
+          }
+        }
+      },
+      "TemplateMediaAssetDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "TEMPLATE_IMAGE",
+              "COVER_IMAGE",
+              "MUSIC"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "number"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "label",
+          "mimeType",
+          "sizeBytes",
+          "url",
+          "createdAt"
+        ]
+      },
+      "TemplateMediaPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TemplateMediaAssetDto"
+            }
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "limit",
+          "total",
+          "hasMore"
+        ]
+      },
+      "TemplateMediaLinksDto": {
+        "type": "object",
+        "properties": {
+          "templateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "previewAsset": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TemplateMediaAssetDto"
+              }
+            ]
+          },
+          "coverAsset": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TemplateMediaAssetDto"
+              }
+            ]
+          },
+          "musicAsset": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TemplateMediaAssetDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "templateId",
+          "previewAsset",
+          "coverAsset",
+          "musicAsset"
+        ]
+      },
+      "UpdateTemplateMediaDto": {
+        "type": "object",
+        "properties": {
+          "previewAssetId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "TEMPLATE_IMAGE ID. Null restores the previous catalog image."
+          },
+          "coverAssetId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "COVER_IMAGE ID. Null clears the template cover."
+          },
+          "musicAssetId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "MUSIC ID. Null clears the template soundtrack."
           }
         }
       }

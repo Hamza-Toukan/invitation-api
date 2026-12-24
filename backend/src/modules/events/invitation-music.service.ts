@@ -3,10 +3,13 @@ import { EventStatus, type Prisma, UserRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { lockPlanEvent } from '../billing/plan-policy';
 import { MediaService } from '../media/media.service';
+import { storedInvitationDesign } from './invitation-design.config';
 
 const musicFields = {
   status: true,
   music_url: true, music_draft_url: true, music_draft_track_id: true, music_revision: true, music_published_revision: true,
+  template: { select: { musicAsset: { select: { url: true } } } },
+  invitationDesign: { select: { draftConfig: true, publishedConfig: true } },
 } satisfies Prisma.EventSelect;
 
 export function draftMusicUrl(event: { music_url: string | null; music_draft_url: string | null; music_revision: number }) {
@@ -14,10 +17,15 @@ export function draftMusicUrl(event: { music_url: string | null; music_draft_url
 }
 
 function musicState(event: Prisma.EventGetPayload<{ select: typeof musicFields }>) {
+  const draft = storedInvitationDesign(event.invitationDesign?.draftConfig);
+  const published = storedInvitationDesign(event.invitationDesign?.publishedConfig);
+  const draftDefault = draft ? draft.templateMusicUrl ?? null : event.template?.musicAsset?.url ?? null;
+  const publishedUrl = event.music_url ?? (event.music_published_revision ? null : published?.templateMusicUrl ?? null);
   return {
-    revision: event.music_revision, draftUrl: draftMusicUrl(event), draftTrackId: event.music_draft_track_id,
+    revision: event.music_revision, draftUrl: draftMusicUrl(event) ?? (event.music_revision ? null : draftDefault),
+    draftTrackId: event.music_draft_track_id,
     publishedRevision: event.music_published_revision,
-    publishedUrl: event.status === EventStatus.DRAFT ? null : event.music_url,
+    publishedUrl: event.status === EventStatus.DRAFT ? null : publishedUrl,
   };
 }
 
