@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLang } from '../i18n/LanguageContext';
+import { DraftMedia } from './DraftMedia';
 import { designApi, type InvitationDesign } from '../services/api/design.api';
 
 const textFields = ['heading', 'welcomeMessage', 'closingText', 'announcementText', 'achievementText'] as const;
@@ -59,7 +60,7 @@ export function DraftDesignEditor({ eventId, templateSlug }: { eventId: string; 
       const fields = textFields.filter((field) => field in options.textLimits);
       const changes = Object.fromEntries([...fields, ...colors, 'font' as const]
         .map((field) => [field, design[field]]));
-      const state = await designApi.save(eventId, revision, changes);
+      const state = await designApi.save(eventId, revision, { ...changes, sections: design.sections });
       setDesign(state.draft);
       setRevision(state.revision);
       setSaved(true);
@@ -105,6 +106,21 @@ export function DraftDesignEditor({ eventId, templateSlug }: { eventId: string; 
               </select>
             </label>
           </fieldset>
+          <fieldset disabled={busy} className="grid gap-2">
+            <legend>{ar ? 'الأقسام وترتيبها' : 'Sections and order'}</legend>
+            {[...design.sections, ...options.sections.map(s => s.id).filter(id => !design.sections.includes(id))].map((id, i) => {
+              const enabled = design.sections.includes(id);
+              const names: Record<string,string> = { COVER:'الغلاف', WELCOME:'الترحيب', GALLERY:'معرض الصور', EVENT_DETAILS:'تفاصيل المناسبة', RSVP:'تأكيد الحضور', COUNTDOWN:'العد التنازلي', ENGAGEMENT_ANNOUNCEMENT:'إعلان الخطوبة', GRADUATION_ACHIEVEMENT:'إنجاز التخرج' };
+              const name = ar ? names[id] ?? id : id.replaceAll('_', ' ').toLowerCase();
+              const change = (sections: string[]) => { setDesign({...design, sections}); setSaved(false); };
+              return <div key={id} className="flex gap-3">
+                <label><input type="checkbox" checked={enabled} disabled={options.sections.find(s => s.id === id)?.required}
+                  onChange={() => change(enabled ? design.sections.filter(s => s !== id) : [...design.sections,id])} /> {name}</label>
+                {enabled && [-1,1].map(step => <button type="button" key={step} disabled={!design.sections[i+step]} aria-label={name + (step < 0 ? ' ↑' : ' ↓')}
+                  onClick={() => { const order = [...design.sections]; [order[i],order[i+step]] = [order[i+step],order[i]]; change(order); }}>{step < 0 ? '↑' : '↓'}</button>)}
+              </div>;
+            })}
+          </fieldset>
           <div className="flex flex-wrap gap-2">
             <button type="submit" className="workspace-button" disabled={busy}>{ar ? 'حفظ المسودة' : 'Save draft'}</button>
             <button type="submit" className="workspace-button" disabled={busy} value="preview">
@@ -113,6 +129,7 @@ export function DraftDesignEditor({ eventId, templateSlug }: { eventId: string; 
           </div>
         </form>
       )}
+      {design && <DraftMedia eventId={eventId} ar={ar} />}
       {saved && <p role="status">{ar ? 'تم حفظ المسودة.' : 'Draft saved.'}</p>}
       {link && (
         <div className="mt-3">

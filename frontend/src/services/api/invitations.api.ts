@@ -22,6 +22,8 @@ export interface PublicTemplateInfo {
 }
 
 export interface PublicEventInfo {
+  design?: import('./design.api').InvitationDesign | null;
+  coverImageUrl?: string | null;
   id: string;
   title: string;
   date: string;

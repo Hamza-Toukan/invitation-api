@@ -35,7 +35,7 @@ export const designApi = {
     return (await apiClient.get<{ data: DesignState }>(`/events/${eventId}/design`)).data;
   },
   async options(slug: string) {
-    return (await apiClient.get<{ data: { fonts: string[]; textLimits: Record<string, number> } }>(
+    return (await apiClient.get<{ data: { sections: {id: string; required: boolean}[]; fonts: string[]; textLimits: Record<string, number> } }>(
       `/templates/${encodeURIComponent(slug)}/design-options`,
     )).data;
   },

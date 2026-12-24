@@ -118,6 +118,10 @@ export const apiClient = {
       headers,
     }),
 
+  put: <T>(endpoint: string, body: unknown) =>
+    request<T>(endpoint, { method: 'PUT', body: JSON.stringify(body) }),
+  uploadRaw: <T>(endpoint: string, file: File, method: 'POST' | 'PUT') =>
+    request<T>(endpoint, { method, body: file, headers: { 'Content-Type': file.type } }),
   delete: <T>(endpoint: string, headers?: Record<string, string>) =>
     request<T>(endpoint, { method: 'DELETE', headers }),
 

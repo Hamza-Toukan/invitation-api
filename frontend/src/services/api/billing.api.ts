@@ -121,6 +121,17 @@ async function requestWithFallback<T>(
 }
 
 export const billingApi = {
+  async entitlements(eventId: string) {
+    return (await apiClient.get<{data: {state: 'PAID'|'UNPAID'|'LEGACY'; planId: string|null; maxGuests: number|null; guestCount: number}}>(
+      `/events/${encodeURIComponent(eventId)}/entitlements`
+    )).data;
+  },
+  async upgradeQuote(eventId: string) {
+    return (await apiClient.get<{data:{amountDue:string; currency:string}}>(`/events/${encodeURIComponent(eventId)}/upgrade`)).data;
+  },
+  async upgrade(eventId: string, expectedAmountDue: string) {
+    return (await apiClient.post<{data:{status:string; orderId:string|null}}>(`/events/${encodeURIComponent(eventId)}/upgrade`, {expectedAmountDue})).data;
+  },
   /**
    * Fetch active pricing tiers (name, price, currency, features, limits)
    */

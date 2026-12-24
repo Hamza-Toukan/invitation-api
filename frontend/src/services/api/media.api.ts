@@ -24,13 +24,15 @@ export const mediaApi = {
    * Request a Cloudflare R2 presigned PUT upload URL from the backend
    */
   async getPresignedUrl(dto: PresignedUrlRequest): Promise<PresignedUrlResponse> {
-    const res = await apiClient.post<PresignedUrlResponse>('/media/presigned-url', {
+    const response = await apiClient.post<PresignedUrlResponse | {data: PresignedUrlResponse}>('/media/presigned-url', {
       filename: dto.filename,
       mimeType: dto.mimeType,
       fileSize: dto.fileSize,
       purpose: dto.purpose,
     });
 
+    const res = "data" in response ? response.data : response;
+    if (!res.uploadUrl || !(res.publicUrl || res.fileUrl)) throw new Error("Receipt upload URL unavailable");
     const publicUrl = res.publicUrl || res.fileUrl || '';
     return {
       ...res,

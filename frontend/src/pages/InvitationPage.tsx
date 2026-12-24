@@ -1,3 +1,4 @@
+import { InvitationDesignView } from '../components/InvitationDesignView';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { useLang } from '../i18n/LanguageContext';
@@ -546,304 +547,8 @@ export function InvitationPage() {
   const { guest, event } = data;
   const isAlreadyResponded = guest.status !== 'PENDING' && !isEditingRsvp;
 
-  return (
-    <div className="journey-invitation min-h-screen bg-ivory text-ink selection:bg-brass/20 selection:text-teal font-body relative overflow-x-hidden">
-      <a href="#invitation-main" className="skip-link">
-        {isAr ? 'انتقل إلى الدعوة' : 'Skip to invitation'}
-      </a>
-      {/* Background Audio Element */}
-      {event.musicUrl && (
-        <audio ref={audioRef} src={event.musicUrl} loop preload="none" />
-      )}
-
-      {/* Top Floating Navigation Bar */}
-      <header className="fixed top-0 inset-x-0 z-50 bg-ivory/80 backdrop-blur-md border-b border-sand-border/50 py-3 px-4 sm:px-8">
-        <div className="max-w-4xl mx-auto flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2">
-            <BrandLogo size="sm" />
-          </Link>
-
-          <div className="flex items-center gap-3">
-            {/* Audio Toggle Button */}
-            {event.musicUrl && (
-              <button
-                type="button"
-                onClick={toggleAudio}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
-                  isPlayingAudio
-                    ? 'bg-teal text-ivory border-teal shadow-sm'
-                    : 'bg-sand-card text-teal border-sand-border hover:border-brass'
-                }`}
-                aria-label={isPlayingAudio ? invT.audio.pause : invT.audio.play}
-                aria-pressed={isPlayingAudio}
-              >
-                {isPlayingAudio ? <VolumeOnIcon /> : <VolumeOffIcon />}
-                <span className="hidden sm:inline">
-                  {isPlayingAudio ? invT.audio.playing : invT.audio.play}
-                </span>
-                {isPlayingAudio && (
-                  <span className="flex items-center gap-0.5 ms-1">
-                    <span className="w-0.5 h-2.5 bg-brass animate-pulse" />
-                    <span className="w-0.5 h-3.5 bg-brass animate-pulse delay-100" />
-                    <span className="w-0.5 h-2 bg-brass animate-pulse delay-200" />
-                  </span>
-                )}
-              </button>
-            )}
-
-            {/* Language Switch */}
-            <LangSwitch />
-          </div>
-        </div>
-      </header>
-
-      {/* Main Container */}
-      <main
-        id="invitation-main"
-        tabIndex={-1}
-        className="pt-20 pb-24 px-4 sm:px-6 max-w-3xl mx-auto"
-      >
-        {isPreview && (
-          <p className="journey-preview-notice">
-            {isAr
-              ? 'معاينة تجريبية · الردود والتهاني هنا للاستكشاف فقط'
-              : 'Sample invitation · Explore RSVP and wishes in preview mode'}
-          </p>
-        )}
-        {/* ========================================================================= */}
-        {/* ENVELOPE UNSEALING EXPERIENCE (If not yet opened)                          */}
-        {/* ========================================================================= */}
-        {!isOpened ? (
-          <section className="min-h-[75vh] flex flex-col items-center justify-center text-center py-10 animate-fade-in">
-            {/* Decorative Ambient Aura */}
-            <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-brass/10 rounded-full blur-3xl pointer-events-none -z-10" />
-
-            <div className="mb-6 space-y-2">
-              <span className="inline-block text-xs uppercase tracking-widest text-brass font-medium">
-                {isAr ? 'دعوة خاصة ومميزة' : 'Personal Invitation'}
-              </span>
-              <h1 className="font-heading text-3xl sm:text-4xl text-teal">
-                {guest.name}
-              </h1>
-              <p className="text-sm text-ink/70">{invT.cordiallyInvited}</p>
-            </div>
-
-            {/* Interactive Royal Envelope Device */}
-            <div className="relative w-full max-w-md mx-auto group">
-              <div className="relative bg-teal rounded-3xl p-6 sm:p-8 shadow-2xl border border-brass/30 text-ivory overflow-hidden transition-all duration-500 hover:shadow-brass/20">
-                {/* Gold corner ornaments */}
-                <div className="absolute top-4 start-4 w-4 h-4 border-t-2 border-s-2 border-brass/60" />
-                <div className="absolute top-4 end-4 w-4 h-4 border-t-2 border-e-2 border-brass/60" />
-                <div className="absolute bottom-4 start-4 w-4 h-4 border-b-2 border-s-2 border-brass/60" />
-                <div className="absolute bottom-4 end-4 w-4 h-4 border-b-2 border-e-2 border-brass/60" />
-
-                {/* Subtle Background Pattern */}
-                <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#F6F0E6_1px,transparent_1px)] [background-size:16px_16px] pointer-events-none" />
-
-                {/* Envelope Crest & Monogram */}
-                <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-[#1A454A] border border-brass/40 flex items-center justify-center text-brass shadow-inner">
-                  <svg width="32" height="32" viewBox="0 0 64 64" fill="none">
-                    <path
-                      d="M15 46V24l17 15 17-15v22"
-                      stroke="#F6F0E6"
-                      strokeWidth="4"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                    <path
-                      d="M32 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"
-                      fill="#B88A4A"
-                    />
-                  </svg>
-                </div>
-
-                <p className="text-xs uppercase tracking-widest text-brass font-medium mb-1">
-                  Mira Invitations
-                </p>
-                <h2 className="font-heading text-xl sm:text-2xl text-ivory mb-6 font-normal">
-                  {event.title}
-                </h2>
-
-                {/* Wax Seal Button (Click to Open) */}
-                <button
-                  type="button"
-                  onClick={handleUnsealEnvelope}
-                  className="relative z-10 mx-auto w-20 h-20 rounded-full bg-gradient-to-tr from-[#986E33] via-brass to-[#DCB378] text-ivory shadow-xl flex flex-col items-center justify-center border-4 border-ivory/90 hover:scale-105 active:scale-95 transition-all group-hover:rotate-3 cursor-pointer"
-                  title={invT.waxSealLabel}
-                  aria-label={invT.openInvitation}
-                >
-                  <span className="text-2xl">✦</span>
-                  <span className="text-[10px] font-semibold tracking-wider uppercase mt-0.5">
-                    {isAr ? 'افتح' : 'Open'}
-                  </span>
-                  {/* Subtle Pulse Ring */}
-                  <span className="absolute inset-0 rounded-full border border-brass animate-ping opacity-30 pointer-events-none" />
-                </button>
-
-                <p className="text-xs text-ivory/70 mt-6 tracking-wide">
-                  {invT.waxSealLabel}
-                </p>
-              </div>
-            </div>
-
-            <p className="text-xs text-ink/50 mt-8">
-              {isAr
-                ? 'لحظتك، بأجمل صورة • ميرا للدعوات'
-                : 'Invitations worth opening • Mira'}
-            </p>
-          </section>
-        ) : (
-          /* ========================================================================= */
-          /* REVEALED INVITATION CARD & SECTIONS                                        */
-          /* ========================================================================= */
-          <div className="space-y-12 animate-slide-up">
-            {/* Top Celebration Card */}
-            <article className="relative bg-sand-card rounded-3xl p-6 sm:p-12 shadow-xl border border-sand-border text-center overflow-hidden">
-              {/* Corner Ornaments */}
-              <div className="absolute top-4 start-4 w-6 h-6 border-t-2 border-s-2 border-brass/70" />
-              <div className="absolute top-4 end-4 w-6 h-6 border-t-2 border-e-2 border-brass/70" />
-              <div className="absolute bottom-4 start-4 w-6 h-6 border-b-2 border-s-2 border-brass/70" />
-              <div className="absolute bottom-4 end-4 w-6 h-6 border-b-2 border-e-2 border-brass/70" />
-
-              {/* Monogram Brand Mark */}
-              <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-teal text-ivory flex items-center justify-center shadow-md">
-                <span className="text-brass text-lg">✦</span>
-              </div>
-
-              <span className="inline-block text-xs uppercase tracking-widest text-brass font-semibold mb-2">
-                {invT.cordiallyInvited}
-              </span>
-
-              <h1
-                ref={openedHeadingRef}
-                tabIndex={-1}
-                className="font-heading text-3xl sm:text-5xl text-teal font-normal mb-4 tracking-tight leading-snug"
-              >
-                {event.title}
-              </h1>
-
-              {/* Guest Greeting Pill */}
-              <div className="inline-flex items-center gap-2 bg-ivory border border-sand-border px-4 py-1.5 rounded-full text-sm text-ink mb-8 shadow-inner">
-                <span className="w-2 h-2 rounded-full bg-brass" />
-                <span>{invT.rsvp.greeting.replace('{name}', guest.name)}</span>
-                {guest.companionsAllowed > 0 && (
-                  <span className="text-xs text-ink/60 border-s border-sand-border ps-2 ms-1">
-                    {isAr
-                      ? `+${guest.companionsAllowed} مرافقين`
-                      : `+${guest.companionsAllowed} companions`}
-                  </span>
-                )}
-              </div>
-
-              {/* Date & Location Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 text-start">
-                {/* Date Card */}
-                <div className="p-5 rounded-2xl bg-ivory/60 border border-sand-border flex items-start gap-3.5">
-                  <div className="p-2.5 rounded-xl bg-teal text-ivory shrink-0">
-                    <CalendarIcon />
-                  </div>
-                  <div>
-                    <span className="block text-xs uppercase tracking-wider text-brass font-semibold mb-1">
-                      {invT.dateLabel}
-                    </span>
-                    <p className="text-sm font-medium text-teal leading-relaxed">
-                      {formattedDate}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Location Card */}
-                <div className="p-5 rounded-2xl bg-ivory/60 border border-sand-border flex items-start gap-3.5">
-                  <div className="p-2.5 rounded-xl bg-teal text-ivory shrink-0">
-                    <MapPinIcon />
-                  </div>
-                  <div className="flex-1">
-                    <span className="block text-xs uppercase tracking-wider text-brass font-semibold mb-1">
-                      {invT.locationLabel}
-                    </span>
-                    <p className="text-sm font-medium text-teal leading-relaxed mb-2">
-                      {event.locationName}
-                    </p>
-                    {event.locationUrl && (
-                      <a
-                        href={event.locationUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-xs text-brass hover:text-teal font-medium transition-colors"
-                      >
-                        <span>{invT.openInMaps}</span>
-                        <span>↗</span>
-                      </a>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <InvitationCountdown date={event.date} />
-
-              {/* Action buttons (Share / Copy link) */}
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={handleCopyLink}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-sand-border text-xs font-medium text-teal hover:bg-ivory transition-colors"
-                >
-                  <ShareIcon />
-                  <span>
-                    {copiedLink ? invT.share.copied : invT.share.copyLink}
-                  </span>
-                </button>
-              </div>
-              <p className="sr-only" role="status">
-                {copiedLink ? invT.share.copied : ''}
-              </p>
-              {copyError && (
-                <p className="journey-error" role="alert">
-                  {isAr
-                    ? 'تعذر نسخ الرابط. يمكنك نسخه من شريط العنوان.'
-                    : 'Could not copy the link. You can copy it from the address bar.'}
-                </p>
-              )}
-            </article>
-
-            {/* Gallery Section (If photos exist) */}
-            {event.gallery && event.gallery.length > 0 && (
-              <section className="bg-sand-card rounded-3xl p-6 sm:p-8 shadow-lg border border-sand-border">
-                <div className="text-center mb-6">
-                  <span className="text-xs uppercase tracking-widest text-brass font-medium">
-                    {isAr ? 'ألبوم الذكريات' : 'Photo Gallery'}
-                  </span>
-                  <h2 className="font-heading text-2xl text-teal mt-1">
-                    {isAr ? 'لقطات من المناسبة' : 'Captured Moments'}
-                  </h2>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  {event.gallery.map((img, index) => (
-                    <div
-                      key={img.id}
-                      className="aspect-[4/5] rounded-2xl overflow-hidden border border-sand-border shadow-sm group"
-                    >
-                      <img
-                        src={img.imageUrl}
-                        alt={
-                          isAr
-                            ? `ذكرى من المناسبة ${index + 1}`
-                            : `Celebration memory ${index + 1}`
-                        }
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        loading="lazy"
-                        decoding="async"
-                      />
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {/* ========================================================================= */}
-            {/* INTERACTIVE RSVP SECTION                                                  */}
-            {/* ========================================================================= */}
-            <section
+  const rsvpSection = (
+<section
               id="rsvp-section"
               className="bg-sand-card rounded-3xl p-6 sm:p-10 shadow-xl border border-sand-border text-center"
             >
@@ -1102,6 +807,311 @@ export function InvitationPage() {
                 </form>
               )}
             </section>
+  );
+  return (
+    <div className="journey-invitation min-h-screen bg-ivory text-ink selection:bg-brass/20 selection:text-teal font-body relative overflow-x-hidden">
+      <a href="#invitation-main" className="skip-link">
+        {isAr ? 'انتقل إلى الدعوة' : 'Skip to invitation'}
+      </a>
+      {/* Background Audio Element */}
+      {event.musicUrl && (
+        <audio ref={audioRef} src={event.musicUrl} loop preload="none" />
+      )}
+
+      {/* Top Floating Navigation Bar */}
+      <header className="fixed top-0 inset-x-0 z-50 bg-ivory/80 backdrop-blur-md border-b border-sand-border/50 py-3 px-4 sm:px-8">
+        <div className="max-w-4xl mx-auto flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-2">
+            <BrandLogo size="sm" />
+          </Link>
+
+          <div className="flex items-center gap-3">
+            {/* Audio Toggle Button */}
+            {event.musicUrl && (
+              <button
+                type="button"
+                onClick={toggleAudio}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
+                  isPlayingAudio
+                    ? 'bg-teal text-ivory border-teal shadow-sm'
+                    : 'bg-sand-card text-teal border-sand-border hover:border-brass'
+                }`}
+                aria-label={isPlayingAudio ? invT.audio.pause : invT.audio.play}
+                aria-pressed={isPlayingAudio}
+              >
+                {isPlayingAudio ? <VolumeOnIcon /> : <VolumeOffIcon />}
+                <span className="hidden sm:inline">
+                  {isPlayingAudio ? invT.audio.playing : invT.audio.play}
+                </span>
+                {isPlayingAudio && (
+                  <span className="flex items-center gap-0.5 ms-1">
+                    <span className="w-0.5 h-2.5 bg-brass animate-pulse" />
+                    <span className="w-0.5 h-3.5 bg-brass animate-pulse delay-100" />
+                    <span className="w-0.5 h-2 bg-brass animate-pulse delay-200" />
+                  </span>
+                )}
+              </button>
+            )}
+
+            {/* Language Switch */}
+            <LangSwitch />
+          </div>
+        </div>
+      </header>
+
+      {/* Main Container */}
+      <main
+        id="invitation-main"
+        tabIndex={-1}
+        className="pt-20 pb-24 px-4 sm:px-6 max-w-3xl mx-auto"
+      >
+        {isPreview && (
+          <p className="journey-preview-notice">
+            {isAr
+              ? 'معاينة تجريبية · الردود والتهاني هنا للاستكشاف فقط'
+              : 'Sample invitation · Explore RSVP and wishes in preview mode'}
+          </p>
+        )}
+        {/* ========================================================================= */}
+        {/* ENVELOPE UNSEALING EXPERIENCE (If not yet opened)                          */}
+        {/* ========================================================================= */}
+        {!isOpened ? (
+          <section className="min-h-[75vh] flex flex-col items-center justify-center text-center py-10 animate-fade-in">
+            {/* Decorative Ambient Aura */}
+            <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-brass/10 rounded-full blur-3xl pointer-events-none -z-10" />
+
+            <div className="mb-6 space-y-2">
+              <span className="inline-block text-xs uppercase tracking-widest text-brass font-medium">
+                {isAr ? 'دعوة خاصة ومميزة' : 'Personal Invitation'}
+              </span>
+              <h1 className="font-heading text-3xl sm:text-4xl text-teal">
+                {guest.name}
+              </h1>
+              <p className="text-sm text-ink/70">{invT.cordiallyInvited}</p>
+            </div>
+
+            {/* Interactive Royal Envelope Device */}
+            <div className="relative w-full max-w-md mx-auto group">
+              <div className="relative bg-teal rounded-3xl p-6 sm:p-8 shadow-2xl border border-brass/30 text-ivory overflow-hidden transition-all duration-500 hover:shadow-brass/20">
+                {/* Gold corner ornaments */}
+                <div className="absolute top-4 start-4 w-4 h-4 border-t-2 border-s-2 border-brass/60" />
+                <div className="absolute top-4 end-4 w-4 h-4 border-t-2 border-e-2 border-brass/60" />
+                <div className="absolute bottom-4 start-4 w-4 h-4 border-b-2 border-s-2 border-brass/60" />
+                <div className="absolute bottom-4 end-4 w-4 h-4 border-b-2 border-e-2 border-brass/60" />
+
+                {/* Subtle Background Pattern */}
+                <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#F6F0E6_1px,transparent_1px)] [background-size:16px_16px] pointer-events-none" />
+
+                {/* Envelope Crest & Monogram */}
+                <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-[#1A454A] border border-brass/40 flex items-center justify-center text-brass shadow-inner">
+                  <svg width="32" height="32" viewBox="0 0 64 64" fill="none">
+                    <path
+                      d="M15 46V24l17 15 17-15v22"
+                      stroke="#F6F0E6"
+                      strokeWidth="4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d="M32 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"
+                      fill="#B88A4A"
+                    />
+                  </svg>
+                </div>
+
+                <p className="text-xs uppercase tracking-widest text-brass font-medium mb-1">
+                  Mira Invitations
+                </p>
+                <h2 className="font-heading text-xl sm:text-2xl text-ivory mb-6 font-normal">
+                  {event.design?.heading ?? event.title}
+                </h2>
+
+                {/* Wax Seal Button (Click to Open) */}
+                <button
+                  type="button"
+                  onClick={handleUnsealEnvelope}
+                  className="relative z-10 mx-auto w-20 h-20 rounded-full bg-gradient-to-tr from-[#986E33] via-brass to-[#DCB378] text-ivory shadow-xl flex flex-col items-center justify-center border-4 border-ivory/90 hover:scale-105 active:scale-95 transition-all group-hover:rotate-3 cursor-pointer"
+                  title={invT.waxSealLabel}
+                  aria-label={invT.openInvitation}
+                >
+                  <span className="text-2xl">✦</span>
+                  <span className="text-[10px] font-semibold tracking-wider uppercase mt-0.5">
+                    {isAr ? 'افتح' : 'Open'}
+                  </span>
+                  {/* Subtle Pulse Ring */}
+                  <span className="absolute inset-0 rounded-full border border-brass animate-ping opacity-30 pointer-events-none" />
+                </button>
+
+                <p className="text-xs text-ivory/70 mt-6 tracking-wide">
+                  {invT.waxSealLabel}
+                </p>
+              </div>
+            </div>
+
+            <p className="text-xs text-ink/50 mt-8">
+              {isAr
+                ? 'لحظتك، بأجمل صورة • ميرا للدعوات'
+                : 'Invitations worth opening • Mira'}
+            </p>
+          </section>
+        ) : (
+          /* ========================================================================= */
+          /* REVEALED INVITATION CARD & SECTIONS                                        */
+          /* ========================================================================= */
+          <div className="space-y-12 animate-slide-up">
+            {event.design ? <>
+              <InvitationDesignView event={{ ...event, design:event.design, coverImageUrl:event.coverImageUrl ?? null }} rsvp={rsvpSection} />
+              <button type="button" onClick={handleCopyLink}>{copiedLink ? invT.share.copied : invT.share.copyLink}</button>
+            </> : <>
+            {/* Top Celebration Card */}
+            <article className="relative bg-sand-card rounded-3xl p-6 sm:p-12 shadow-xl border border-sand-border text-center overflow-hidden">
+              {/* Corner Ornaments */}
+              <div className="absolute top-4 start-4 w-6 h-6 border-t-2 border-s-2 border-brass/70" />
+              <div className="absolute top-4 end-4 w-6 h-6 border-t-2 border-e-2 border-brass/70" />
+              <div className="absolute bottom-4 start-4 w-6 h-6 border-b-2 border-s-2 border-brass/70" />
+              <div className="absolute bottom-4 end-4 w-6 h-6 border-b-2 border-e-2 border-brass/70" />
+
+              {/* Monogram Brand Mark */}
+              <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-teal text-ivory flex items-center justify-center shadow-md">
+                <span className="text-brass text-lg">✦</span>
+              </div>
+
+              <span className="inline-block text-xs uppercase tracking-widest text-brass font-semibold mb-2">
+                {invT.cordiallyInvited}
+              </span>
+
+              <h1
+                ref={openedHeadingRef}
+                tabIndex={-1}
+                className="font-heading text-3xl sm:text-5xl text-teal font-normal mb-4 tracking-tight leading-snug"
+              >
+                {event.title}
+              </h1>
+
+              {/* Guest Greeting Pill */}
+              <div className="inline-flex items-center gap-2 bg-ivory border border-sand-border px-4 py-1.5 rounded-full text-sm text-ink mb-8 shadow-inner">
+                <span className="w-2 h-2 rounded-full bg-brass" />
+                <span>{invT.rsvp.greeting.replace('{name}', guest.name)}</span>
+                {guest.companionsAllowed > 0 && (
+                  <span className="text-xs text-ink/60 border-s border-sand-border ps-2 ms-1">
+                    {isAr
+                      ? `+${guest.companionsAllowed} مرافقين`
+                      : `+${guest.companionsAllowed} companions`}
+                  </span>
+                )}
+              </div>
+
+              {/* Date & Location Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 text-start">
+                {/* Date Card */}
+                <div className="p-5 rounded-2xl bg-ivory/60 border border-sand-border flex items-start gap-3.5">
+                  <div className="p-2.5 rounded-xl bg-teal text-ivory shrink-0">
+                    <CalendarIcon />
+                  </div>
+                  <div>
+                    <span className="block text-xs uppercase tracking-wider text-brass font-semibold mb-1">
+                      {invT.dateLabel}
+                    </span>
+                    <p className="text-sm font-medium text-teal leading-relaxed">
+                      {formattedDate}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Location Card */}
+                <div className="p-5 rounded-2xl bg-ivory/60 border border-sand-border flex items-start gap-3.5">
+                  <div className="p-2.5 rounded-xl bg-teal text-ivory shrink-0">
+                    <MapPinIcon />
+                  </div>
+                  <div className="flex-1">
+                    <span className="block text-xs uppercase tracking-wider text-brass font-semibold mb-1">
+                      {invT.locationLabel}
+                    </span>
+                    <p className="text-sm font-medium text-teal leading-relaxed mb-2">
+                      {event.locationName}
+                    </p>
+                    {event.locationUrl && (
+                      <a
+                        href={event.locationUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs text-brass hover:text-teal font-medium transition-colors"
+                      >
+                        <span>{invT.openInMaps}</span>
+                        <span>↗</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <InvitationCountdown date={event.date} />
+
+              {/* Action buttons (Share / Copy link) */}
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleCopyLink}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-sand-border text-xs font-medium text-teal hover:bg-ivory transition-colors"
+                >
+                  <ShareIcon />
+                  <span>
+                    {copiedLink ? invT.share.copied : invT.share.copyLink}
+                  </span>
+                </button>
+              </div>
+              <p className="sr-only" role="status">
+                {copiedLink ? invT.share.copied : ''}
+              </p>
+              {copyError && (
+                <p className="journey-error" role="alert">
+                  {isAr
+                    ? 'تعذر نسخ الرابط. يمكنك نسخه من شريط العنوان.'
+                    : 'Could not copy the link. You can copy it from the address bar.'}
+                </p>
+              )}
+            </article>
+
+            {/* Gallery Section (If photos exist) */}
+            {event.gallery && event.gallery.length > 0 && (
+              <section className="bg-sand-card rounded-3xl p-6 sm:p-8 shadow-lg border border-sand-border">
+                <div className="text-center mb-6">
+                  <span className="text-xs uppercase tracking-widest text-brass font-medium">
+                    {isAr ? 'ألبوم الذكريات' : 'Photo Gallery'}
+                  </span>
+                  <h2 className="font-heading text-2xl text-teal mt-1">
+                    {isAr ? 'لقطات من المناسبة' : 'Captured Moments'}
+                  </h2>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  {event.gallery.map((img, index) => (
+                    <div
+                      key={img.id}
+                      className="aspect-[4/5] rounded-2xl overflow-hidden border border-sand-border shadow-sm group"
+                    >
+                      <img
+                        src={img.imageUrl}
+                        alt={
+                          isAr
+                            ? `ذكرى من المناسبة ${index + 1}`
+                            : `Celebration memory ${index + 1}`
+                        }
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* ========================================================================= */}
+            {/* INTERACTIVE RSVP SECTION                                                  */}
+            {/* ========================================================================= */}
+            {rsvpSection}
+            </>}
+
 
             {/* ========================================================================= */}
             {/* DIGITAL GUESTBOOK / WISHES WALL                                           */}

@@ -1062,7 +1062,7 @@ export function DashboardPage() {
                             : 'var(--shadow-xs)',
                       }}
                     >
-                      <span>💳</span> {t.billing.activateEvent}
+                      <span>💳</span> {lang === 'ar' ? 'الباقات والنشر' : 'Plans and publishing'}
                     </button>
                   </div>
                 </div>
@@ -2538,11 +2538,12 @@ export function DashboardPage() {
       </dialog>
 
       {/* CliQ Billing & Payment Modal */}
-      {event && (
+      {event && isCheckoutOpen && (
         <CliqCheckoutModal
           isOpen={isCheckoutOpen}
           onClose={() => setIsCheckoutOpen(false)}
           eventId={event.id}
+          eventStatus={event.status}
           eventTitle={event.event_title}
           onOrderCompleted={() => {
             billingApi

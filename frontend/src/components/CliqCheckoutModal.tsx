@@ -15,65 +15,16 @@ interface CliqCheckoutModalProps {
   onClose: () => void;
   eventId: string;
   eventTitle: string;
+  eventStatus: string;
   onOrderCompleted?: () => void;
 }
-
-const FALLBACK_PLANS: PricingPlan[] = [
-  {
-    id: 'basic-tier',
-    slug: 'basic-tier',
-    name: 'باقة الفرح الأساسية (Basic Plan)',
-    price: 15.0,
-    currency: 'JOD',
-    max_guests: 150,
-    features: {
-      en: [
-        'Up to 150 unique guest invitations',
-        'Interactive RSVP tracking',
-        'Custom music playback',
-        'Google Maps venue integration',
-      ],
-      ar: [
-        'حتى 150 دعوة مخصصة للضيوف',
-        'تتبع تأكيد الحضور (RSVP) لحظياً',
-        'تشغيل موسيقى الخلفية المخصصة',
-        'موقع القاعة عبر خرائط Google',
-      ],
-    },
-    is_active: true,
-  },
-  {
-    id: 'premium-vip',
-    slug: 'premium-vip',
-    name: 'الباقة الملكية الفاخرة (VIP Royal Plan)',
-    price: 35.0,
-    currency: 'JOD',
-    max_guests: 500,
-    features: {
-      en: [
-        'Up to 500 unique guest invitations',
-        'Photo Memories Gallery (up to 15 photos)',
-        'VIP Entry QR Codes & Table assignments',
-        'Live attendance scanner for reception desk',
-        'Export RSVP and guest list to Excel/PDF',
-      ],
-      ar: [
-        'حتى 500 دعوة مخصصة للضيوف',
-        'معرض صور الذكريات (حتى 15 صورة)',
-        'بطاقات دخول VIP مع QR Code وتوزيع الطاولات',
-        'نظام مسح الحضور المباشر لموظفي الاستقبال',
-        'تصدير قائمة الحضور إلى Excel و PDF',
-      ],
-    },
-    is_active: true,
-  },
-];
 
 export function CliqCheckoutModal({
   isOpen,
   onClose,
   eventId,
   eventTitle,
+  eventStatus,
   onOrderCompleted,
 }: CliqCheckoutModalProps) {
   const { lang, t } = useLang();
@@ -94,10 +45,8 @@ export function CliqCheckoutModal({
   }, [isOpen, step]);
 
   // Step 1: Plan & Coupon
-  const [plans, setPlans] = useState<PricingPlan[]>(FALLBACK_PLANS);
-  const [selectedPlan, setSelectedPlan] = useState<PricingPlan>(
-    FALLBACK_PLANS[0],
-  );
+  const [plans, setPlans] = useState<PricingPlan[]>([]);
+  const [selectedPlan, setSelectedPlan] = useState<PricingPlan | null>(null);
   const [couponCode, setCouponCode] = useState('');
   const [couponValidation, setCouponValidation] =
     useState<CouponValidationResponse | null>(null);
@@ -134,35 +83,44 @@ export function CliqCheckoutModal({
     [receiptPreview],
   );
 
+  const [loading, setLoading] = useState(true);
+  const [rights, setRights] = useState<Awaited<ReturnType<typeof billingApi.entitlements>>>();
+  const [offer, setOffer] = useState<Awaited<ReturnType<typeof billingApi.upgradeQuote>>>();
+
   // Fetch Pricing Plans on Open
   useEffect(() => {
     if (!isOpen) return;
 
     let isMounted = true;
-    billingApi
-      .getPlans()
-      .then((data) => {
+    Promise.all([billingApi.getPlans(), billingApi.entitlements(eventId), billingApi.getMyOrders()])
+      .then(async ([available, rights, orders]) => {
         if (!isMounted) return;
-        if (Array.isArray(data) && data.length > 0) {
-          setPlans(data);
-          setSelectedPlan(data[0]);
+        setPlans(available);
+        setSelectedPlan(available[0] ?? null);
+        setRights(rights);
+        const pending = orders.find(o => (o.event_id ?? o.eventId ?? o.event?.id) === eventId && o.status === 'PENDING');
+        if (pending) {
+          setCreatedOrder(pending);
+          setStep(pending.manualVerification ? 3 : 2);
+        } else if (eventStatus === 'PUBLISHED' && rights.state === 'PAID' && available.find(p => p.id === rights.planId)?.slug === 'basic-tier') {
+          const offer = await billingApi.upgradeQuote(eventId);
+          if (isMounted) setOffer(offer);
         }
       })
-      .catch(() => {
-        // Fallback to FALLBACK_PLANS
-      });
+      .catch(err => { if (isMounted) setSubmitError(err.message); })
+      .finally(() => { if (isMounted) setLoading(false); });
 
     return () => {
       isMounted = false;
     };
-  }, [isOpen]);
+  }, [isOpen, eventId, eventStatus]);
 
   if (!isOpen) return null;
 
   // Coupon Validation Handler
   const handleValidateCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!couponCode.trim()) return;
+    if (!selectedPlan || !couponCode.trim()) return;
 
     setIsValidatingCoupon(true);
     setCouponMessage(null);
@@ -193,6 +151,7 @@ export function CliqCheckoutModal({
 
   // Create Order and advance to CliQ transfer
   const handleProceedToPayment = async () => {
+    if (!selectedPlan) return;
     setIsCreatingOrder(true);
     setSubmitError(null);
 
@@ -205,17 +164,8 @@ export function CliqCheckoutModal({
 
       setCreatedOrder(order);
       setStep(2);
-    } catch {
-      // If mock/demo or network error
-      setCreatedOrder({
-        id: `demo-${Date.now()}`,
-        amount: couponValidation?.finalTotal ?? selectedPlan.price,
-        currency: selectedPlan.currency,
-        status: 'PENDING',
-        orderNumber: 'ORD-DEMO',
-        createdAt: new Date().toISOString(),
-      });
-      setStep(2);
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : String(err));
     } finally {
       setIsCreatingOrder(false);
     }
@@ -247,18 +197,7 @@ export function CliqCheckoutModal({
 
     try {
       // 1. Upload receipt to storage via presigned URL
-      let receiptImageUrl = '';
-      try {
-        receiptImageUrl = await mediaApi.uploadMedia(
-          receiptFile,
-          'PAYMENT_RECEIPT',
-        );
-      } catch {
-        // Fallback placeholder for dev/local demo
-        receiptImageUrl =
-          receiptPreview ||
-          'https://cdn.mira-invitations.com/receipts/mock.png';
-      }
+      const receiptImageUrl = await mediaApi.uploadMedia(receiptFile, 'PAYMENT_RECEIPT');
 
       // 2. Submit receipt to billing API
       await billingApi.submitCliqReceipt(createdOrder.id, {
@@ -269,14 +208,7 @@ export function CliqCheckoutModal({
 
       setStep(3);
     } catch (err: any) {
-      // In demo mode or if mock ID
-      if (createdOrder.id.startsWith('demo-')) {
-        setStep(3);
-      } else {
-        setSubmitError(
-          err?.message || 'Failed to submit receipt. Please try again.',
-        );
-      }
+      setSubmitError(err?.message || 'Failed to submit receipt');
     } finally {
       setIsSubmittingReceipt(false);
     }
@@ -299,7 +231,7 @@ export function CliqCheckoutModal({
   };
 
   const finalAmount =
-    couponValidation?.finalTotal ?? Number(selectedPlan.price);
+    couponValidation?.finalTotal ?? Number(selectedPlan?.price ?? 0);
 
   return (
     <div
@@ -393,7 +325,22 @@ export function CliqCheckoutModal({
           {/* ========================================================================= */}
           {/* STEP 1: Select Plan & Apply Coupon                                        */}
           {/* ========================================================================= */}
-          {step === 1 && (
+          {loading && <p role="status">{isAr ? 'جارٍ تحميل الباقات…' : 'Loading plans…'}</p>}
+          {!loading && rights && <p className="mb-4">{eventStatus === 'PUBLISHED' ? (isAr ? 'الدعوة منشورة' : 'Invitation published') : eventStatus}
+            {' · '}{plans.find(p => p.id === rights.planId)?.name}
+            {' '}{isAr ? 'الضيوف' : 'Guests'}: {rights.guestCount}{rights.maxGuests !== null && ' / ' + rights.maxGuests}
+          </p>}
+          {!loading && step === 1 && offer && <button className="workspace-button" disabled={isCreatingOrder} onClick={async () => {
+            setIsCreatingOrder(true); setSubmitError(null);
+            try {
+              const result = await billingApi.upgrade(eventId, offer.amountDue);
+              if (result.status === 'COMPLETED') { onOrderCompleted?.(); onClose(); }
+              else if (result.orderId) { setCreatedOrder(await billingApi.getOrderById(result.orderId)); setStep(2); }
+            } catch (err) { setSubmitError(err instanceof Error ? err.message : String(err)); }
+            finally { setIsCreatingOrder(false); }
+          }}>{isAr ? 'ترقية إلى VIP' : 'Upgrade to VIP'} · {offer.amountDue} {offer.currency}</button>}
+          {!loading && !submitError && step === 1 && eventStatus === 'DRAFT' && !selectedPlan && <p>{isAr ? 'لا توجد باقات متاحة.' : 'No plans available.'}</p>}
+          {step === 1 && rights && selectedPlan && eventStatus === 'DRAFT' && (
             <div className="space-y-6">
               {/* Plan Cards */}
               <div
@@ -458,6 +405,7 @@ export function CliqCheckoutModal({
                           </span>
                         </div>
 
+                        {(p.max_guests ?? p.maxGuests) != null && <p>{isAr ? 'حد الضيوف' : 'Guest limit'}: {p.max_guests ?? p.maxGuests}</p>}
                         {/* Features bullet points */}
                         {Array.isArray(planFeatures) &&
                           planFeatures.length > 0 && (
@@ -742,7 +690,7 @@ export function CliqCheckoutModal({
                 <div className="flex gap-3 pt-2">
                   <button
                     type="button"
-                    onClick={() => setStep(1)}
+                    onClick={onClose}
                     className="px-5 py-3 rounded-full border border-sand-border text-xs font-medium text-ink/70 hover:bg-ivory"
                   >
                     {isAr ? 'رجوع' : 'Back'}
