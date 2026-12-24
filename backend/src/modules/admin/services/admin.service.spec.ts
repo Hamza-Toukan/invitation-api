@@ -98,6 +98,7 @@ describe('AdminService', () => {
         amount: 35.0,
         currency: 'JOD',
         event_id: 'event-1',
+        manualVerification: { order_id: orderId },
       };
 
       mockPrisma.order.findUnique.mockResolvedValue(mockOrder);
@@ -131,7 +132,10 @@ describe('AdminService', () => {
 
       mockPrisma.$transaction.mockImplementation(async (callback: (tx: unknown) => Promise<unknown>) => {
         const tx = {
-          order: { update: jest.fn().mockResolvedValue({ ...mockOrder, status: OrderStatus.FAILED }) },
+          order: {
+            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+            findUniqueOrThrow: jest.fn().mockResolvedValue({ ...mockOrder, status: OrderStatus.FAILED }),
+          },
           manualPaymentVerification: { update: jest.fn() },
           auditLog: { create: jest.fn() },
         };

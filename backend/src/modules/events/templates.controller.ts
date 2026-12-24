@@ -1,6 +1,7 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { TemplateCategory } from '@prisma/client';
+import { isUUID } from 'class-validator';
 import { PrismaService } from '../../prisma/prisma.service';
 
 @ApiTags('Templates')
@@ -44,10 +45,7 @@ export class TemplatesController {
     return this.prisma.template.findFirst({
       where: {
         is_active: true,
-        OR: [
-          { id: slugOrId },
-          { slug: slugOrId },
-        ],
+        ...(isUUID(slugOrId) ? { id: slugOrId } : { slug: slugOrId }),
       },
     });
   }

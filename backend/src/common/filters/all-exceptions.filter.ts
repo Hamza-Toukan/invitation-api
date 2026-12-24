@@ -9,6 +9,7 @@ import {
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { redactPreviewUrl } from '../preview-url';
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -20,6 +21,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<FastifyReply>();
     const request = ctx.getRequest<FastifyRequest>();
+    const safeUrl = redactPreviewUrl(request.url);
 
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let message: string | object = 'Internal server error';
@@ -52,7 +54,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     // Log the error
     if (isSystemError) {
       this.logger.error(
-        `[${request.method}] ${request.url} - ${status} - ${typeof message === 'string' ? message : JSON.stringify(message)}`,
+        `[${request.method}] ${safeUrl} - ${status} - ${typeof message === 'string' ? message : JSON.stringify(message)}`,
         stackTrace,
       );
 
@@ -60,7 +62,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       await this.persistSystemError(exception, request, status, stackTrace);
     } else {
       this.logger.warn(
-        `[${request.method}] ${request.url} - ${status} - ${typeof message === 'string' ? message : JSON.stringify(message)}`,
+        `[${request.method}] ${safeUrl} - ${status} - ${typeof message === 'string' ? message : JSON.stringify(message)}`,
       );
     }
 
@@ -74,7 +76,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const errorPayload = {
       statusCode: status,
       timestamp: new Date().toISOString(),
-      path: request.url,
+      path: safeUrl,
       method: request.method,
       message: clientMessage,
       ...(details ? { details } : {}),
@@ -97,13 +99,15 @@ export class AllExceptionsFilter implements ExceptionFilter {
             ? exception
             : 'Unknown system exception';
 
+      const safeUrl = redactPreviewUrl(request.url);
+      const redacted = safeUrl !== request.url;
       const contextData: Prisma.InputJsonValue = {
         statusCode: status,
-        url: request.url,
+        url: safeUrl,
         method: request.method,
         ip: request.ip ?? 'unknown',
-        params: (request.params as Prisma.InputJsonObject) ?? {},
-        query: (request.query as Prisma.InputJsonObject) ?? {},
+        params: redacted ? {} : (request.params as Prisma.InputJsonObject) ?? {},
+        query: redacted ? {} : (request.query as Prisma.InputJsonObject) ?? {},
         headers: {
           'user-agent': request.headers['user-agent'] ?? '',
           'content-type': request.headers['content-type'] ?? '',

@@ -35,7 +35,7 @@ export class AdminController {
   @Get('orders/pending-verifications')
   @ApiOperation({
     summary: 'List pending manual CliQ orders awaiting review',
-    description: 'Retrieves pending orders with uploaded transfer screenshots, sender names, and host contact details.',
+    description: 'Retrieves pending orders with transfer receipts. For upgrades, upgrade_from_order_id points to the original Basic order and amount is the additional transfer to verify.',
   })
   @ApiResponse({ status: 200, description: 'Paginated list of pending verifications' })
   async getPendingVerifications(@Query() query: QueryAdminPaginationDto) {
@@ -46,9 +46,11 @@ export class AdminController {
   @ApiOperation({
     summary: 'Approve or reject manual CliQ order',
     description:
-      'If approved, marks order COMPLETED and automatically transitions the event to PUBLISHED with a public slug. If rejected, marks order FAILED with reason notes.',
+      'Approval publishes a checkout or activates the VIP snapshot on an existing published event for an upgrade. An upgrade keeps the existing event, links, expiry, QR codes and guest replies. Rejection marks the order FAILED; the active plan is unchanged.',
   })
-  @ApiResponse({ status: 200, description: 'Verification decision processed and logged' })
+  @ApiResponse({ status: 201, description: 'Verification decision processed and logged' })
+  @ApiResponse({ status: 400, description: 'Order cannot be approved, or the event exceeds the purchased plan limits (PLAN_GUEST_LIMIT_EXCEEDED or PLAN_CONTENT_NOT_INCLUDED).' })
+  @ApiResponse({ status: 409, description: 'The event is no longer eligible for this upgrade.' })
   async verifyOrder(
     @Param('orderId', ParseUUIDPipe) orderId: string,
     @CurrentUser() user: JwtPayload,

@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
   Logger,
 } from '@nestjs/common';
 import {
@@ -12,6 +13,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { BillingService } from '../../billing/services/billing.service';
+import { lockPlanEvent, readEventPlan } from '../../billing/plan-policy';
 import {
   VerifyOrderDto,
   QueryAdminPaginationDto,
@@ -117,7 +119,11 @@ export class AdminService {
     }
 
     if (dto.approved) {
+      if (!order.manualVerification) {
+        throw new BadRequestException('Order has no payment receipt to verify');
+      }
       const result = await this.billingService.completeOrder(orderId, adminId);
+      if (result.alreadyCompleted) throw new BadRequestException('Order is already completed');
 
       await this.prisma.auditLog.create({
         data: {
@@ -129,12 +135,15 @@ export class AdminService {
             amount: Number(order.amount),
             currency: order.currency,
             eventId: order.event_id,
+            upgradeFromOrderId: order.upgrade_from_order_id ?? null,
           },
         },
       });
 
       return {
-        message: 'Order verified and approved successfully. Event is now published.',
+        message: order.upgrade_from_order_id
+          ? 'Upgrade payment approved and VIP activated.'
+          : 'Order verified and approved successfully. Event is now published.',
         order: result.order,
         event: result.event,
       };
@@ -142,12 +151,13 @@ export class AdminService {
 
     // If rejected:
     const updated = await this.prisma.$transaction(async (tx) => {
-      const rejectedOrder = await tx.order.update({
-        where: { id: orderId },
+      const rejected = await tx.order.updateMany({
+        where: { id: orderId, status: OrderStatus.PENDING },
         data: {
           status: OrderStatus.FAILED,
         },
       });
+      if (rejected.count !== 1) throw new BadRequestException('Order is no longer pending');
 
       if (order.manualVerification) {
         await tx.manualPaymentVerification.update({
@@ -172,7 +182,7 @@ export class AdminService {
         },
       });
 
-      return rejectedOrder;
+      return tx.order.findUniqueOrThrow({ where: { id: orderId } });
     });
 
     return {
@@ -390,26 +400,24 @@ export class AdminService {
    * Updates an event's publication status directly as admin.
    */
   async updateEventStatus(adminId: string, eventId: string, status: EventStatus) {
-    const event = await this.prisma.event.findUnique({ where: { id: eventId } });
-    if (!event) throw new NotFoundException('Event not found');
-
-    const updated = await this.prisma.event.update({
-      where: { id: eventId },
-      data: { status },
+    return this.prisma.$transaction(async tx => {
+      await lockPlanEvent(tx, eventId);
+      const event = await tx.event.findUniqueOrThrow({ where: { id: eventId } });
+      if (event.status === EventStatus.CANCELLED || status === EventStatus.CANCELLED) {
+        throw new ConflictException('Event cancellation can only be performed through host confirmation');
+      }
+      if (status === EventStatus.PUBLISHED && (await readEventPlan(tx, event)).state === 'UNPAID') {
+        throw new BadRequestException('An approved order is required before publishing this event');
+      }
+      const updated = await tx.event.update({ where: { id: eventId }, data: { status } });
+      await tx.auditLog.create({
+        data: {
+          actor_id: adminId, action: 'EVENT_STATUS_UPDATED', entity_type: 'EVENT', entity_id: eventId,
+          old_values: { status: event.status }, new_values: { status: updated.status },
+        },
+      });
+      return updated;
     });
-
-    await this.prisma.auditLog.create({
-      data: {
-        actor_id: adminId,
-        action: 'EVENT_STATUS_UPDATED',
-        entity_type: 'EVENT',
-        entity_id: eventId,
-        old_values: { status: event.status },
-        new_values: { status: updated.status },
-      },
-    });
-
-    return updated;
   }
 
   /**

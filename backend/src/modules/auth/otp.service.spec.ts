@@ -10,10 +10,17 @@ describe('OtpService', () => {
       findFirst: jest.Mock;
       create: jest.Mock;
       update: jest.Mock;
+      delete: jest.Mock;
     };
   };
 
   const testPhone = '+962791234567';
+  const originalDevLog = process.env.OTP_DEV_LOG_CODE;
+  beforeAll(() => { process.env.OTP_DEV_LOG_CODE = 'true'; });
+  afterAll(() => {
+    if (originalDevLog === undefined) delete process.env.OTP_DEV_LOG_CODE;
+    else process.env.OTP_DEV_LOG_CODE = originalDevLog;
+  });
 
   beforeEach(() => {
     mockPrismaService = {
@@ -21,6 +28,7 @@ describe('OtpService', () => {
         findFirst: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
+        delete: jest.fn(),
       },
     };
     service = new OtpService(
@@ -29,6 +37,36 @@ describe('OtpService', () => {
   });
 
   describe('sendOtp', () => {
+    it('fails closed when no delivery method is configured', async () => {
+      delete process.env.OTP_DEV_LOG_CODE;
+      const previousUrl = process.env.OTP_DELIVERY_URL;
+      delete process.env.OTP_DELIVERY_URL;
+      try {
+        await expect(service.sendOtp(testPhone)).rejects.toThrow('OTP delivery provider is not configured');
+        expect(mockPrismaService.otpVerification.create).not.toHaveBeenCalled();
+      } finally {
+        process.env.OTP_DEV_LOG_CODE = 'true';
+        if (previousUrl !== undefined) process.env.OTP_DELIVERY_URL = previousUrl;
+      }
+    });
+
+    it('deletes the code and reports failure when the delivery provider fails', async () => {
+      const previousUrl = process.env.OTP_DELIVERY_URL;
+      process.env.OTP_DELIVERY_URL = 'https://provider.example/send';
+      mockPrismaService.otpVerification.findFirst.mockResolvedValue(null);
+      mockPrismaService.otpVerification.create.mockResolvedValue({ id: 'otp-failed' });
+      mockPrismaService.otpVerification.delete.mockResolvedValue({ id: 'otp-failed' });
+      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: false, status: 503 } as Response);
+      try {
+        await expect(service.sendOtp(testPhone)).rejects.toThrow('OTP delivery failed');
+        expect(mockPrismaService.otpVerification.delete).toHaveBeenCalledWith({ where: { id: 'otp-failed' } });
+      } finally {
+        fetchSpy.mockRestore();
+        if (previousUrl === undefined) delete process.env.OTP_DELIVERY_URL;
+        else process.env.OTP_DELIVERY_URL = previousUrl;
+      }
+    });
+
     it('should generate, hash, and store a 6-digit OTP code successfully', async () => {
       mockPrismaService.otpVerification.findFirst.mockResolvedValue(null);
       mockPrismaService.otpVerification.create.mockResolvedValue({

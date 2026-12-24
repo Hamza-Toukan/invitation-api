@@ -7,6 +7,12 @@ export interface ExcelColumnConfig {
   width?: number;
 }
 
+export interface ExcelSheetConfig {
+  name: string;
+  columns: ExcelColumnConfig[];
+  rows: Iterable<Record<string, unknown>>;
+}
+
 @Injectable()
 export class ExcelService {
   private readonly logger = new Logger(ExcelService.name);
@@ -20,6 +26,10 @@ export class ExcelService {
     data: T[],
     sheetName = 'Sheet1',
   ): Promise<Buffer> {
+    return this.generateWorkbookBuffer([{ name: sheetName, columns, rows: data }]);
+  }
+
+  async generateWorkbookBuffer(sheets: ExcelSheetConfig[]): Promise<Buffer> {
     const workbook = new ExcelJS.Workbook();
     try {
       workbook.creator = 'Invitation Platform';
@@ -27,30 +37,28 @@ export class ExcelService {
       workbook.created = new Date();
       workbook.modified = new Date();
 
-      const worksheet = workbook.addWorksheet(sheetName, {
-        views: [{ state: 'frozen', ySplit: 1 }],
-      });
+      for (const { name, columns, rows } of sheets) {
+        const worksheet = workbook.addWorksheet(name, {
+          views: [{ state: 'frozen', ySplit: 1 }],
+        });
 
-      worksheet.columns = columns.map((col) => ({
-        header: col.header,
-        key: col.key,
-        width: col.width ?? 20,
-      }));
+        worksheet.columns = columns.map((col) => ({
+          header: col.header,
+          key: col.key,
+          width: col.width ?? 20,
+        }));
 
-      // Style header row
-      const headerRow = worksheet.getRow(1);
-      headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-      headerRow.fill = {
-        type: 'pattern',
-        pattern: 'solid',
-        fgColor: { argb: 'FF1F2937' }, // Slate gray / dark header
-      };
-      headerRow.alignment = { vertical: 'middle', horizontal: 'center' };
-      headerRow.height = 24;
+        const headerRow = worksheet.getRow(1);
+        headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+        headerRow.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: 'FF1F2937' },
+        };
+        headerRow.alignment = { vertical: 'middle', horizontal: 'center' };
+        headerRow.height = 24;
 
-      // Add data rows
-      for (const item of data) {
-        worksheet.addRow(item);
+        for (const row of rows) worksheet.addRow(row);
       }
 
       // Convert to buffer
@@ -60,11 +68,7 @@ export class ExcelService {
       this.logger.error('Failed to generate Excel workbook buffer:', error);
       throw error;
     } finally {
-      // Memory cleanup: remove worksheet reference to free node memory
-      const sheet = workbook.getWorksheet(sheetName);
-      if (sheet) {
-        workbook.removeWorksheet(sheet.id);
-      }
+      for (const sheet of workbook.worksheets) workbook.removeWorksheet(sheet.id);
     }
   }
 
@@ -76,6 +80,15 @@ export class ExcelService {
     columnMapping: Record<string, keyof T>,
     sheetIndexOrName: number | string = 1,
   ): Promise<T[]> {
+    const rows = await this.parseExcelRows(buffer, columnMapping, sheetIndexOrName);
+    return rows.map(row => row.values);
+  }
+
+  async parseExcelRows<T>(
+    buffer: Buffer,
+    columnMapping: Record<string, keyof T>,
+    sheetIndexOrName: number | string = 1,
+  ): Promise<{ rowNumber: number; values: T }[]> {
     if (!buffer || buffer.length === 0) {
       throw new BadRequestException('Excel file buffer is empty');
     }
@@ -121,13 +134,9 @@ export class ExcelService {
         );
       }
 
-      const results: T[] = [];
-      const totalRows = worksheet.rowCount;
-
-      // Iterate through data rows (Row 2 onwards)
-      for (let rowNumber = 2; rowNumber <= totalRows; rowNumber++) {
-        const row = worksheet.getRow(rowNumber);
-        if (!row?.hasValues) continue;
+      const results: { rowNumber: number; values: T }[] = [];
+      worksheet.eachRow((row, rowNumber) => {
+        if (rowNumber === 1) return;
 
         const rowObject = {} as Partial<T>;
         let hasAtLeastOneValue = false;
@@ -155,9 +164,9 @@ export class ExcelService {
         });
 
         if (hasAtLeastOneValue) {
-          results.push(rowObject as T);
+          results.push({ rowNumber, values: rowObject as T });
         }
-      }
+      });
 
       return results;
     } catch (error) {

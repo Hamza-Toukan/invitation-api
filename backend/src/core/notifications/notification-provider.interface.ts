@@ -10,6 +10,7 @@ export interface NotificationProvider {
     phoneNumber: string,
     templateName: string,
     parameters: Record<string, string>,
+    dispatchId?: string,
   ): Promise<SendNotificationResult>;
 }
 

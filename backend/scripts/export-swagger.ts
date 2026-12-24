@@ -19,6 +19,7 @@ async function exportSwagger() {
     .setTitle('Digital Interactive Invitations API')
     .setDescription('SaaS API engine for digital wedding & event invitations')
     .setVersion('1.0')
+    .addServer('/api/v1')
     .addBearerAuth(
       {
         type: 'http',
@@ -31,6 +32,7 @@ async function exportSwagger() {
       'JWT-auth',
     )
     .addBearerAuth()
+    .addBearerAuth({ type: 'http', scheme: 'bearer', description: 'Notification gateway callback secret' }, 'invitation-webhook')
     .build();
 
   const document = SwaggerModule.createDocument(app, swaggerConfig);

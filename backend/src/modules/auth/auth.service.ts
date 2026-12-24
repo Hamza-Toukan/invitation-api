@@ -38,6 +38,16 @@ export class AuthService {
     // Verify OTP validity, attempts, and expiry
     await this.otpService.verifyOtp(normalizedPhone, dto.code);
 
+    // Check if phone number is a designated admin phone
+    const adminPhones = (
+      process.env.ADMIN_PHONE_NUMBERS ?? ''
+    )
+      .split(',')
+      .map((p) => normalizePhoneNumber(p.trim()))
+      .filter(Boolean);
+
+    const isAdminPhone = adminPhones.includes(normalizedPhone);
+
     // Find or create user
     let user = await this.prisma.user.findUnique({
       where: { phone_number: normalizedPhone },
@@ -47,7 +57,17 @@ export class AuthService {
       user = await this.prisma.user.create({
         data: {
           phone_number: normalizedPhone,
-          role: UserRole.HOST,
+          role: isAdminPhone ? UserRole.ADMIN : UserRole.HOST,
+          name: isAdminPhone ? 'System Administrator' : null,
+          email: isAdminPhone ? 'admin@aura-invite.com' : null,
+        },
+      });
+    } else if (isAdminPhone && user.role === UserRole.HOST) {
+      // Correct existing record if previously created with default HOST role
+      user = await this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          role: UserRole.ADMIN,
         },
       });
     }

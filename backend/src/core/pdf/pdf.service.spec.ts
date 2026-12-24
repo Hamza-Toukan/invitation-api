@@ -38,4 +38,23 @@ describe('PdfService', () => {
     expect(buffer.length).toBeGreaterThan(0);
     expect(buffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
   });
+
+  it('generates a multipage question summary with embedded Arabic text and guest names', async () => {
+    const unansweredGuests = Array.from({ length: 60 }, (_, index) => ({
+      guestId: String(index), guestName: 'سارة أحمد (Sara)', status: 'PENDING',
+    }));
+    const buffer = await service.generateRsvpQuestionsSummaryPdf({
+      eventTitle: 'حفل زفاف',
+      questions: [{
+        questionId: 'meal', label: 'الوجبة المفضلة (Vegan)', questionStatus: 'ACTIVE',
+        type: 'SINGLE_CHOICE', totalGuests: 61, answered: 1, unanswered: 60,
+        optionCounts: [{ value: 'نباتي', count: 1 }, { value: 'دجاج', count: 0 }],
+        unansweredGuests,
+      }],
+    });
+    const pdf = buffer.toString('latin1');
+    expect(pdf.startsWith('%PDF-')).toBe(true);
+    expect(pdf).toContain('/FontFile2');
+    expect(pdf.match(/\/Type \/Page\b/g)?.length).toBeGreaterThan(1);
+  });
 });

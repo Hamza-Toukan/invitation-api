@@ -34,6 +34,6 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       );
     }
 
-    return user;
+    return { ...user, sub: user.id, phoneNumber: user.phone_number };
   }
 }
