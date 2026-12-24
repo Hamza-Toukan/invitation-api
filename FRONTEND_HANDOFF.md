@@ -1,0 +1,137 @@
+# تسليم الباك إند لفريق الفرونت
+
+هذا ملف تراكمي. مع كل رفعة تغيّر عقد الـAPI أو سلوكًا ظاهرًا للمستخدم، أضف أحدث بند تحت «بانتظار الرفع» بنفس التغيير. اذكر ما تغيّر، والمسارات، والطلب والاستجابة والأخطاء التي ستعرضها الواجهة، والصلاحيات، وأي ترحيل أو إعداد مطلوب. عند رفع التغيير انقل البند إلى «الرفعات السابقة» مع رقم الـcommit أو رابط الـPR. شارك هذا الملف مع الفريق، وخلّي البنود السابقة للرجوع إليها.
+
+## أساسيات الربط
+
+- عنوان الـAPI المحلي `http://localhost:3000/api/v1`. كل المسارات أدناه تبدأ بـ`/api/v1`. عقد الطلبات والاستجابات موجود في [Swagger المحلي](http://localhost:3000/api/docs) و[ملف OpenAPI](backend/swagger.json).
+- المسارات المحمية تستخدم `Authorization: Bearer <accessToken>`. معظم استجابات JSON الناجحة ترجع الحمولة داخل `data`. استجابات `204` بلا محتوى، وملفات Excel وPDF تُستقبل كـ`Blob` مع اسم التنزيل من `Content-Disposition` عند توفره.
+- اقرأ أخطاء الـAPI من `statusCode` و`message`، واستخدم `details` عندما يحدّد Swagger رمز خطأ للميزة. تفاصيل التشغيل والإعدادات والأمثلة الإضافية في [README](README.md).
+
+لتشغيل هالنسخة محليًا، جهّز `backend/.env` من [ملف الإعداد العام](backend/.env.example) واضبط اتصال PostgreSQL. من مجلد المشروع شغّل الأوامر التالية بالترتيب.
+
+```powershell
+npm --prefix backend ci
+cd backend
+npx prisma migrate deploy
+npx prisma generate
+cd ..
+npm run backend:dev
+```
+
+للتجربة على نفس الجهاز، حط `NODE_ENV=development` و`LOCAL_TEMPLATE_MEDIA=true`. إذا ما في مزوّد OTP محلي، حط `OTP_DEV_LOG_CODE=true` وخذ الرمز من سجل الباك إند. للفرونت المحلي استخدم `VITE_API_URL=http://localhost:3000/api/v1`.
+
+## الرفعات السابقة
+
+### كتالوج القوالب والوسائط والدخول بالـOTP
+
+تغييرات الباك إند في [الرفعة `8a753de`](https://github.com/Hamza-Toukan/invitation-api/commit/8a753de3ba6c34b18f77d68a54272a41df91e325).
+
+#### مكتبة وسائط الأدمن وربطها بالقوالب
+
+لتجربة الرفع مجانًا على جهاز المطوّر، اضبط `LOCAL_TEMPLATE_MEDIA=true` مع `NODE_ENV=development`. نفس مسار الرفع يحفظ وسائط مكتبة الأدمن محليًا ويعيد رابط معاينة على `localhost`. مطوّر الفرونت يستخدم نفس العقد في الحالتين. روابط التخزين المحلي تخص الجهاز اللي عليه الباك إند.
+
+كل المسارات التالية تحتاج Bearer JWT بدور `ADMIN` أو `SUPER_ADMIN`. أصول المكتبة منصّية وقابلة للاستخدام بأكثر من قالب.
+
+| خطوة الداشبورد | المسار | العقد |
+| --- | --- | --- |
+| تصفّح المكتبة | `GET /admin/media?kind=COVER_IMAGE&page=1&limit=30` | يعيد `data.items` مع `id` و`kind` و`label` و`mimeType` و`sizeBytes` و`url`، بالإضافة إلى `total` و`hasMore`. احذف فلتر `kind` لعرض كل الأنواع. |
+| رفع ملف | `POST /admin/media?kind=TEMPLATE_IMAGE&label=Royal%20card` | أرسل الملف نفسه في جسم الطلب مع `Content-Type` المطابق. نجاح الرفع `201` ويعيد أصل الوسائط في `data`. اعرض الصورة أو شغّل المقطع باستخدام `data.url` قبل تأكيد الربط. |
+| قراءة ربط القالب | `GET /admin/templates/{id}/media` | يعيد `previewAsset` و`coverAsset` و`musicAsset`، وكل خانة غير مربوطة ترجع `null`. |
+| حفظ الربط | `PATCH /admin/templates/{id}/media` | مثال `{"previewAssetId":"<uuid>","coverAssetId":"<uuid>","musicAssetId":"<uuid>"}`. إرسال `null` يفكّ الربط، وإغفال الحقل يبقيه كما هو. |
+
+- ارفع `TEMPLATE_IMAGE` لصورة البطاقة و`COVER_IMAGE` للغلاف، بصيغة JPEG أو PNG أو WebP حتى 5 MiB. ارفع `MUSIC` كملف MP3 خام حتى 8 MiB. استخدم الملف نفسه كـbody بدل `FormData`. إظهار زر تشغيل لمقطع الموسيقى يعتمد على الرابط الراجع من المكتبة.
+- `400` لملف غير صالح أو نوع أصل غير مناسب للخانة (`TEMPLATE_MEDIA_KIND_MISMATCH`)، و`404` لمعرّف غير موجود، و`413` لتجاوز الحد، و`415` لصيغة غير مدعومة، و`503` إذا R2 غير مهيّأ أو الرفع تعذّر. اضبط إعدادات R2 المعتمدة في الباك إند و`R2_PUBLIC_DOMAIN` حتى تعمل الروابط في الداشبورد والدعوة.
+- بعد الربط حدّث بطاقة القالب من `GET /templates/{slugOrId}` واعرض `previewImageUrl` و`defaultCoverUrl` و`defaultMusicUrl` بحسب الحاجة. معاينة القالب من `previewPath` تعرض الغلاف والموسيقى في `data.event`. عند فكّ صورة البطاقة يرجع رابط الصورة السابق، وعند فكّ الغلاف أو الموسيقى تُزال القيمة الافتراضية من القالب.
+- الدعوة ترث وسائط القالب ما دام التصميم لسه ما انحفظ. عند حفظ التصميم أو أول نشر تُلتقط نسخة من روابط الوسائط، فربط ملف جديد بالقالب ما يبدّل تصميمًا محفوظًا أو رابط دعوة منشورًا. غلاف المضيف وموسيقاه لهم الأولوية، واختيار الصمت من محرر الدعوة يبقى صمتًا.
+- ترحيل `20261224220000_template_media_library` ينشئ سجل المكتبة والخانات المرتبطة بالقوالب، وهو مطبّق محليًا. اختُبر الرفع على خادم S3 تجريبي مع PostgreSQL المحلي. استخدم إعدادات R2 الحقيقية في بيئة النشر. العقد موجود في Swagger تحت **Admin - Media Library**.
+
+#### القوالب السبعة من معرض الفرونت
+
+انتقلت بطاقات المعرض إلى كتالوج الباك إند كقوالب زفاف قابلة للاختيار. الصور الأصلية موجودة في الباك إند، ولكل قالب لوحة ألوان وخط ونصوص افتراضية تظهر في المعاينة والمحرّر.
+
+| القالب | الـslug |
+| --- | --- |
+| ورد أمالفي | `amalfi-rose` |
+| الغروب الذهبي | `golden-sunset` |
+| الوردي الناعم | `soft-blush` |
+| الوردي المزهر | `pink-floral` |
+| الأزرق والذهبي | `blue-and-gold` |
+| العنابي الكلاسيكي | `burgundy-classic` |
+| البنفسجي الليلي | `midnight-purple` |
+
+1. استبدل البطاقات الثابتة ببيانات `GET /templates?category=WEDDING`. القائمة تشمل القوالب السبعة وأي قالب زفاف نشط آخر. اعرض `nameAr` و`subtitleAr` أو `nameEn` و`subtitleEn`، وحمّل الصورة من `previewImageUrl`. العنوان الفرعي ممكن يرجع `null` للقوالب اللي ما عندها عنوان فرعي مخزّن.
+2. عند «عاين القالب» استدعِ `previewPath` من البطاقة، واعرض `data.event` بالعارض المشترك. `isPreview: true` و`rsvpOpen: false` تعني إن المعاينة للعرض فقط. استخدم `event.design` للألوان والخط والنصوص والأقسام.
+3. عند الاختيار أرسل `templateId` إلى `POST /events` من `id` العائد في الكتالوج بصيغة UUID. استخدم `GET /templates/{slugOrId}/design-options` لمسودة قابلة للتعديل، وبعدها مسارات المعاينة والنشر الحالية. رابط الضيف يستخدم `event.coverImageUrl ?? event.template.previewImageUrl` لعرض الغلاف.
+4. ترحيل البيانات `20261224210000_frontend_template_collection` يضيف القوالب السبعة ويحافظ على السجلات الموجودة لنفس الـslug. الترحيل مطبّق محليًا، وتحقّقنا من الصور والمعاينة والنشر ورابط الضيف لكل قالب. صور البطاقات تُخدم من الباك إند. المسارات وعقد الحقول موثّقان في Swagger تحت **Templates** و**Invitation Design**.
+
+#### كتالوج القوالب الموحّد ومعايناته
+
+| خطوة الواجهة | المسار | الاستخدام |
+| --- | --- | --- |
+| عرض الكتالوج | `GET /templates` | استخدم نفس القائمة للصفحة الرئيسية وصفحة القوالب واختيار القالب. الفلتر الاختياري `category` يقبل `WEDDING` و`ENGAGEMENT` و`GRADUATION`. اعرض `nameAr` أو `nameEn` وصورة `previewImageUrl`. |
+| فتح القالب | `GET /templates/{slugOrId}` ثم رابط `previewPath` | المعاينة العامة `GET /templates/{slugOrId}/preview` تعرض مثالًا من نفس شكل بيانات الدعوة في `data.event`. اعرضها للقراءة فقط. صورة القالب تأتي كرابط جاهز، والصور الثلاث المضمّنة محفوظة في الباك إند وتُخدم من `GET /templates/assets/{filename}`. |
+| اختيار وحفظ القالب | `POST /events`، `GET /templates/{slugOrId}/design-options`، `PATCH /events/{eventId}/design` | أرسل `templateId` من حقل `id` في الكتالوج. استخدم `data.defaults` وحقول التحرير والأقسام المدعومة. أرسل `expectedRevision` عند الحفظ. الأرشفة تخفي القالب من الكتالوج وتمنع اختياره لمناسبة جديدة. |
+| معاينة ونشر الدعوة الفعلية | `GET /events/{eventId}/design/full-preview`، `GET /invitation-previews/{token}`، `GET /invitations/{token}` | استخدم نفس مكوّن العرض لكل الحالات. اعرض `event.coverImageUrl ?? event.template.previewImageUrl`. المعاينة بتعرض المسودة، ورابط الضيف يعرض التصميم المنشور. أول نشر عند اعتماد الدفع، وبعدها استخدم `POST /events/{eventId}/design/publish-all` للتعديلات. |
+
+- القوالب المضمّنة هي `classic-royal-wedding` و`modern-floral-engagement` و`golden-excellence-graduation`. قوالب الإدارة الإضافية تستخدم خيارات فئتها وإعداداتها. رتّب الأقسام حسب `event.design.sections` بدل ربطها باسم القالب. كتالوج وتفاصيل القوالب النشطة والمعاينات العامة لا تحتاج JWT. القالب المفقود أو غير النشط يرجع `404`.
+- ترحيل البيانات `20261224200000_template_catalog` يضيف القوالب المفقودة ويستبدل روابط الصور التجريبية مع الحفاظ على معرّفات القوالب الحالية. الترحيل مطبّق محليًا. صور القوالب المضمّنة تأتي من نشر الباك إند، و`PUBLIC_API_ORIGIN` يضبط عنوانها العام إذا كان الـAPI خلف وكيل. رفع الغلاف والموسيقى والمعرض يستمر باستخدام عقوده الحالية.
+
+#### فصل التسجيل عن الدخول بالـOTP
+
+| خطوة الواجهة | المسار | الطلب | الاستجابة |
+| --- | --- | --- | --- |
+| طلب رمز دخول | `POST /auth/otp/send` | `{ "phoneNumber": "0791234567" }` | `200` مع `data.expiresInSeconds`، أو `404` لرقم جديد |
+| التحقق للدخول | `POST /auth/otp/verify` | `{ "phoneNumber": "0791234567", "code": "<رمز-من-6-أرقام>" }` | `200` مع الجلسة والحساب الحالي، أو `404` لرقم جديد |
+| طلب رمز تسجيل | `POST /auth/signup/otp/send` | نفس طلب الإرسال | `200` مع مدة الصلاحية، أو `409` لرقم مسجّل |
+| التحقق للتسجيل | `POST /auth/signup/otp/verify` | نفس طلب التحقق | `201` مع الجلسة وحساب `HOST` جديد، أو `409` لرقم مسجّل |
+
+- صفحة `/login` تستعمل مساري الدخول الحاليين وتعرض رابط إنشاء حساب عند `404`. صفحة `/signup` تستعمل مساري التسجيل وتعرض رابط الدخول عند `409`. خَلّ الطلبين ضمن المسار نفسه لأن الرمز مخصص للعملية التي طلبته ويُستهلك مرة واحدة.
+- نجاح التحقق يرجع `data.accessToken` و`data.refreshToken` و`data.user`. وجّه المستخدم حسب `data.user.role` من الخادم. المضيف الجديد يكمل الاسم والبريد عبر `PATCH /auth/profile` مع Bearer JWT. صفحة الضيف تعتمد على رابط الدعوة.
+- اترك حقل الرمز فارغًا واطلب الرمز الفعلي. `400` يغطي الإدخال غير الصالح والرمز الخاطئ أو المنتهي أو المُستخدم، و`429` يغطي مهلة إعادة الإرسال أو حدّ الطلبات، و`503` على مساري الإرسال يعني إن التوصيل غير متاح. في التطوير مع `OTP_DEV_LOG_CODE=true` يظهر الرمز في سجل الباك إند.
+- ترحيل `20261224190000_otp_purpose` مطلوب على بيئة الباك إند قبل النشر وطُبّق محليًا. تحقّقنا من التسجيل والدخول ورفض التكرار عبر HTTP محليًا، ونجحت اختبارات الباك إند. إنشاء صفحة التسجيل وربطها مطلوب من الفرونت.
+
+#### معاينة التصميم الكامل ونشره بضغطة واحدة
+
+1. صاحب المناسبة يستدعي `GET /events/{eventId}/design/full-preview` مع Bearer JWT. اعرض `data.event` بالنص والألوان والأقسام والغلاف والموسيقى والمعرض بنفس ترتيبه. احتفظ بـ`data.previewVersion` واعرض إمكانية النشر حسب `data.canPublish`.
+2. أرسل `{ "previewVersion": "<value>" }` إلى `POST /events/{eventId}/design/publish-all`. ينشر كل أجزاء التصميم على روابط الضيوف الحالية. إذا رجع `409 INVITATION_PREVIEW_CONFLICT` اعرض معاينة جديدة قبل التأكيد.
+3. أول نشر لدعوة غير مدفوعة يتم عند اعتماد الدفع. مسار الرابط المؤقت للعروض قبل الدفع موجود بملخص التصميم أدناه. النشر الكامل يستخدم البيانات الحالية ولا يحتاج ترحيلًا.
+
+### إدارة الدعوات والضيوف حتى الرفعة `b9f72dc`
+
+ملخص ميزات الباك إند الموثقة حتى الرفعة `b9f72dc`. المسارات الواردة مع `{eventId}` تعتمد على معرّف المناسبة الحالية.
+
+#### إدارة المناسبة والضيوف
+
+| الميزة | المسارات | شو يعمل الفرونت |
+| --- | --- | --- |
+| تعديل الضيوف | `GET/POST /events/{eventId}/guests`، `POST /events/{eventId}/guests/batch`، `PATCH /events/{eventId}/guests/{guestId}` | اعرض وعدّل بيانات الضيف وعدد المرافقين. استعمل السجل الراجع بعد الحفظ. |
+| استيراد Excel | `POST /events/{eventId}/guests/import-excel/preview` ثم `POST /events/{eventId}/guests/import-excel/{previewId}/confirm` | ارفع `.xlsx` بحقل `file` أو بصيغة ثنائية، واعرض الصفوف الصالحة والمكررات والأخطاء و`quota`. اعتمد `canConfirm` قبل تأكيد المضيف. |
+| الباقات | `GET /pricing-plans`، `GET /events/{eventId}/entitlements` | اعرض حدّ الدعوات والصور والميزات بناءً على الصلاحيات الفعلية. كل سجل ضيف يحسب دعوة واحدة والمرافقون يدخلون في سعة الطاولات. |
+| ترقية Basic إلى VIP | `GET/POST /events/{eventId}/upgrade`، `POST /orders/{id}/cliq-receipt` | اعرض `amountDue` من التسعيرة وأرسلها في `expectedAmountDue`. تعامل مع `UPGRADE_PRICE_CHANGED` بإعادة التسعير. ترقية نفس المناسبة تحافظ على الروابط والـQR والردود. |
+| الحضور والطاولات | `GET /events/{eventId}/guests/attendance-summary`، `GET/POST /events/{eventId}/tables`، `PATCH /events/{eventId}/tables/guests/{guestId}` | اعرض ملخص الحضور والسعة، ووزّع الضيف بطاولة عبر `tableId` أو فكّ التوزيع بـ`null`. |
+| فريق الاستقبال | `GET /reception/events`، `GET/PUT /events/{eventId}/reception/team`، `POST /events/{eventId}/check-in`، `GET /events/{eventId}/reception/check-ins` | شاشة الفحص ترسل `qrCodeHash` وتعرض حالة الدخول والطاولة. السجل يعرض `actorId` و`actorName` عند توفره و`checkedInAt`. |
+| منسّق المناسبة | `GET /coordinator/events`، `GET/PUT /events/{eventId}/coordinators`، `DELETE /events/{eventId}/coordinators/{userId}` | اعرض التكليفات، واضبط صلاحيات القراءة والكتابة لكل منسّق. تسجيل الرد بالنيابة يستخدم `PATCH /events/{eventId}/guests/{guestId}/rsvp` مع `RSVP_WRITE`. |
+
+#### RSVP والتذكيرات وواتساب
+
+| الميزة | المسارات | شو يعمل الفرونت |
+| --- | --- | --- |
+| الدعوة والرد | `GET /invitations/{token}`، `POST /invitations/{token}/rsvp` | اعرض حالة المناسبة واعتمد `data.event.rsvpOpen` لفتح الرد. أرسل إجابات الأسئلة في `answers` مع `questionId` و`value`. |
+| آخر موعد للرد | `GET/PUT /events/{eventId}/rsvp-deadline` | اعرض أو احفظ `deadline` بصيغة ISO مع التوقيت، أو أزل الموعد بإرسال `null`. الرد المغلق يرجع `409`. |
+| الأسئلة والملخص | `GET/POST /events/{eventId}/rsvp-questions`، `GET /events/{eventId}/rsvp-answers`، `GET /events/{eventId}/rsvp-questions/{questionId}/summary` | اعرض الإجابات حسب الضيف أو إحصاء الخيارات وقائمة غير المجيبين حسب السؤال. تقسيم صفحات الملخص يخص قائمة غير المجيبين. |
+| التنزيلات | `GET /events/{eventId}/guests/export-excel`، `GET /events/{eventId}/rsvp-questions/summary/export-excel`، `GET /events/{eventId}/rsvp-questions/summary/export-pdf` | نزّل قائمة الضيوف وإجاباتهم أو ملخص الأسئلة كملف ثنائي. |
+| التذكير التلقائي | `GET/POST/DELETE` على `/events/{eventId}/reminders/rsvp` و`/events/{eventId}/reminders/pre-event` و`/events/{eventId}/reminders/questions/{questionId}` | اعرض جدول تذكير اللي ما ردّوا، وتذكير المؤكدين قبل المناسبة، وتذكير السؤال كل واحد لحاله. أرسل `sendAt` و`channel` للجدولة. |
+| إرسال الدعوات جماعيًا | `GET /events/{eventId}/invitations/whatsapp/preview`، `GET/POST /events/{eventId}/invitations/whatsapp`، `POST /events/{eventId}/invitations/whatsapp/{dispatchId}/retry` | اعرض المستلمين المؤهلين، ثم أكّد الإرسال وتابع كل دعوة. أظهر إعادة المحاولة فقط عند `retryable`. حالة `SENT` تعني قبول البوابة للرسالة. |
+| تغيير الموعد أو المكان | `PATCH /events/{id}` ثم `POST /events/{eventId}/updates/whatsapp/{changeId}/preview` و`POST /events/{eventId}/updates/whatsapp/{changeId}/confirm` | استخدم `scheduleChangeId` من الحفظ، واعرض المستلمين، ثم أرسل `previewId` بعد تأكيد المضيف. تابع النتيجة بـ`GET /events/{eventId}/updates/whatsapp/{changeId}`. |
+| إلغاء المناسبة | `POST /events/{eventId}/cancellation/preview` ثم `POST /events/{eventId}/cancellation/confirm` | اعرض المعاينة وأكّد بـ`previewId`. استخدم `notifyGuests: false` لما يختار المضيف الإلغاء بدون واتساب. اعرض حالة `CANCELLED` في الدعوة وعطّل الرد. |
+
+#### تصاميم الدعوات والوسائط
+
+| الميزة | المسارات | شو يعمل الفرونت |
+| --- | --- | --- |
+| محرّر الزفاف والخطوبة والتخرّج | `GET /templates/{slugOrId}/design-options`، `GET/PATCH /events/{eventId}/design`، `GET /events/{eventId}/design/preview` | اعرض النصوص والألوان والخطوط والأقسام الخاصة بالقالب. أرسل `expectedRevision` عند الحفظ واعرض المعاينة من المسودة. |
+| رابط مؤقت قبل الدفع | `POST/DELETE /events/{eventId}/preview`، `GET /invitation-previews/{token}` | ابنِ رابط صفحة العرض من `token` واستعمل `previewPath` لجلب البيانات من الـAPI. اعرض وقت الانتهاء من `expiresAt`. |
+| غلاف الدعوة | `GET/PUT /events/{eventId}/design/cover` | ارفع JPEG أو PNG أو WebP خامًا مع `expectedRevision` و`Content-Type` المناسب. اعرض `draftUrl` بعد الرفع. |
+| مكتبة الموسيقى والرفع | `GET /audio-library`، `GET/PUT /events/{eventId}/design/music`، `PUT /events/{eventId}/design/music/upload` | فلتر حسب المناسبة وشغّل `previewUrl` قبل الاختيار. احفظ `trackId` أو ارفع MP3 خامًا أو أرسل `trackId: null` لإزالة الموسيقى من المسودة. |
+| معرض الدعوة | `GET /events/{eventId}/design/gallery`، `POST /events/{eventId}/design/gallery/upload`، `PUT /events/{eventId}/design/gallery/order`، `DELETE /events/{eventId}/design/gallery/images/{imageId}` | اعرض حد الصور ورقم النسخة، واحفظ ترتيب كل `imageIds` في المسودة. نشر المعرض يخضع للباقة. |
