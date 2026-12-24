@@ -37,6 +37,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
     const metaTheme = document.querySelector('meta[name="theme-color"]');
+    document.querySelector('meta[name="description"]')?.setAttribute('content', translations[lang].meta.description);
     if (metaTheme) {
       metaTheme.setAttribute('content', '#12363A');
     }

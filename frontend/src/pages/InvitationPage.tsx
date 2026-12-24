@@ -8,10 +8,20 @@ import {
   type PublicInvitationResponse,
   type PublicWish,
 } from '../services/api/invitations.api';
+import '../styles/journeys.css';
 
 // Icons
 const VolumeOnIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
     <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
     <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
     <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
@@ -19,7 +29,16 @@ const VolumeOnIcon = () => (
 );
 
 const VolumeOffIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
     <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
     <line x1="23" y1="9" x2="17" y2="15" />
     <line x1="17" y1="9" x2="23" y2="15" />
@@ -27,14 +46,32 @@ const VolumeOffIcon = () => (
 );
 
 const MapPinIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
     <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
     <circle cx="12" cy="10" r="3" />
   </svg>
 );
 
 const CalendarIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
     <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
     <line x1="16" y1="2" x2="16" y2="6" />
     <line x1="8" y1="2" x2="8" y2="6" />
@@ -43,20 +80,47 @@ const CalendarIcon = () => (
 );
 
 const CheckIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
     <polyline points="20 6 9 17 4 12" />
   </svg>
 );
 
 const CloseIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
     <line x1="18" y1="6" x2="6" y2="18" />
     <line x1="6" y1="6" x2="18" y2="18" />
   </svg>
 );
 
 const ShareIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
     <circle cx="18" cy="5" r="3" />
     <circle cx="6" cy="12" r="3" />
     <circle cx="18" cy="19" r="3" />
@@ -66,7 +130,16 @@ const ShareIcon = () => (
 );
 
 const SendIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
     <line x1="22" y1="2" x2="11" y2="13" />
     <polygon points="22 2 15 22 11 13 2 9 22 2" />
   </svg>
@@ -88,7 +161,8 @@ const DEMO_INVITATION: PublicInvitationResponse = {
     date: new Date(Date.now() + 1000 * 60 * 60 * 24 * 14).toISOString(),
     locationName: 'قاعة اللؤلؤة الملكية — The Grand Ballroom, Four Seasons',
     locationUrl: 'https://maps.google.com',
-    musicUrl: 'https://assets.mixkit.co/music/preview/mixkit-serene-view-443.mp3',
+    musicUrl:
+      'https://assets.mixkit.co/music/preview/mixkit-serene-view-443.mp3',
     template: {
       slug: 'amalfi-rose',
       category: 'wedding',
@@ -101,6 +175,46 @@ const DEMO_INVITATION: PublicInvitationResponse = {
   },
 };
 
+/** Keep the one-second update inside the clock instead of rerendering RSVP forms. */
+function InvitationCountdown({ date }: { date: string }) {
+  const { t, lang } = useLang();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const remaining = Math.max(0, new Date(date).getTime() - now);
+  const validRemaining = Number.isFinite(remaining) ? remaining : 0;
+  const parts = [
+    Math.floor(validRemaining / 86400000),
+    Math.floor(validRemaining / 3600000) % 24,
+    Math.floor(validRemaining / 60000) % 60,
+    Math.floor(validRemaining / 1000) % 60,
+  ];
+  const labels = [
+    t.invitation.countdown.days,
+    t.invitation.countdown.hours,
+    t.invitation.countdown.minutes,
+    t.invitation.countdown.seconds,
+  ];
+  const formatter = new Intl.NumberFormat(lang === 'ar' ? 'ar-JO' : 'en-US', {
+    minimumIntegerDigits: 2,
+  });
+  return (
+    <div className="journey-countdown">
+      <p>{t.invitation.countdown.until}</p>
+      <div className="journey-countdown__units" role="timer" aria-live="off">
+        {parts.map((value, index) => (
+          <div key={labels[index]}>
+            <span>{formatter.format(value)}</span>
+            <small>{labels[index]}</small>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function InvitationPage() {
   const { lang, t } = useLang();
   const isAr = lang === 'ar';
@@ -109,6 +223,9 @@ export function InvitationPage() {
   const { token: routeToken } = useParams<{ token?: string }>();
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') || routeToken;
+  const isPreview = !token || token === 'demo' || token === 'preview';
+  const openedHeadingRef = useRef<HTMLHeadingElement>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Main Invitation State
   const [data, setData] = useState<PublicInvitationResponse | null>(null);
@@ -121,11 +238,14 @@ export function InvitationPage() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   // RSVP State
-  const [selectedStatus, setSelectedStatus] = useState<'ACCEPTED' | 'DECLINED' | null>(null);
+  const [selectedStatus, setSelectedStatus] = useState<
+    'ACCEPTED' | 'DECLINED' | null
+  >(null);
   const [companions, setCompanions] = useState<number>(0);
   const [notes, setNotes] = useState<string>('');
   const [isSubmittingRsvp, setIsSubmittingRsvp] = useState(false);
   const [rsvpFeedback, setRsvpFeedback] = useState<string | null>(null);
+  const [rsvpError, setRsvpError] = useState(false);
   const [isEditingRsvp, setIsEditingRsvp] = useState(false);
 
   // Wishes Wall State
@@ -134,15 +254,22 @@ export function InvitationPage() {
   const [wishMessage, setWishMessage] = useState('');
   const [isSubmittingWish, setIsSubmittingWish] = useState(false);
   const [wishFeedback, setWishFeedback] = useState<string | null>(null);
+  const [wishError, setWishError] = useState(false);
 
   // General State
   const [copiedLink, setCopiedLink] = useState(false);
-  const [timeLeft, setTimeLeft] = useState<{ days: number; hours: number; minutes: number; seconds: number }>({
-    days: 0,
-    hours: 0,
-    minutes: 0,
-    seconds: 0,
-  });
+  const [copyError, setCopyError] = useState(false);
+
+  useEffect(() => {
+    if (isOpened) openedHeadingRef.current?.focus({ preventScroll: true });
+  }, [isOpened]);
+
+  useEffect(
+    () => () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    },
+    [],
+  );
 
   // Fetch Invitation & Wishes
   useEffect(() => {
@@ -195,11 +322,15 @@ export function InvitationPage() {
 
     return () => {
       isMounted = false;
-      if (audioRef.current) {
-        audioRef.current.pause();
-      }
     };
   }, [token, invT.errors.notFound]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    return () => {
+      audio?.pause();
+    };
+  }, [data?.event.musicUrl]);
 
   // Document Title
   useEffect(() => {
@@ -215,11 +346,14 @@ export function InvitationPage() {
       audioRef.current.pause();
       setIsPlayingAudio(false);
     } else {
-      audioRef.current.play().then(() => {
-        setIsPlayingAudio(true);
-      }).catch(() => {
-        setIsPlayingAudio(false);
-      });
+      audioRef.current
+        .play()
+        .then(() => {
+          setIsPlayingAudio(true);
+        })
+        .catch(() => {
+          setIsPlayingAudio(false);
+        });
     }
   };
 
@@ -227,42 +361,17 @@ export function InvitationPage() {
   const handleUnsealEnvelope = () => {
     setIsOpened(true);
     if (data?.event.musicUrl && audioRef.current) {
-      audioRef.current.play().then(() => {
-        setIsPlayingAudio(true);
-      }).catch(() => {
-        // Autoplay policy fallback: user can click speaker button
-        setIsPlayingAudio(false);
-      });
+      audioRef.current
+        .play()
+        .then(() => {
+          setIsPlayingAudio(true);
+        })
+        .catch(() => {
+          // Autoplay policy fallback: user can click speaker button
+          setIsPlayingAudio(false);
+        });
     }
   };
-
-  // Live Countdown Timer
-  useEffect(() => {
-    if (!data?.event.date) return;
-
-    const targetDate = new Date(data.event.date).getTime();
-
-    const updateCountdown = () => {
-      const now = Date.now();
-      const difference = targetDate - now;
-
-      if (difference <= 0) {
-        setTimeLeft({ days: 0, hours: 0, minutes: 0, seconds: 0 });
-        return;
-      }
-
-      const days = Math.floor(difference / (1000 * 60 * 60 * 24));
-      const hours = Math.floor((difference % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-      const minutes = Math.floor((difference % (1000 * 60 * 60)) / (1000 * 60));
-      const seconds = Math.floor((difference % (1000 * 60)) / 1000);
-
-      setTimeLeft({ days, hours, minutes, seconds });
-    };
-
-    updateCountdown();
-    const interval = setInterval(updateCountdown, 1000);
-    return () => clearInterval(interval);
-  }, [data?.event.date]);
 
   // Handle RSVP Submit
   const handleRsvpSubmit = async (e: React.FormEvent) => {
@@ -271,6 +380,7 @@ export function InvitationPage() {
 
     setIsSubmittingRsvp(true);
     setRsvpFeedback(null);
+    setRsvpError(false);
 
     try {
       if (token && token !== 'demo' && token !== 'preview') {
@@ -285,7 +395,7 @@ export function InvitationPage() {
         setRsvpFeedback(
           selectedStatus === 'ACCEPTED'
             ? invT.rsvp.confirmedTitle
-            : invT.rsvp.declinedTitle
+            : invT.rsvp.declinedTitle,
         );
       }
 
@@ -301,7 +411,13 @@ export function InvitationPage() {
         });
       }
     } catch (err: any) {
-      setRsvpFeedback(err?.message || 'Failed to submit RSVP. Please try again.');
+      setRsvpError(true);
+      setRsvpFeedback(
+        err?.message ||
+          (isAr
+            ? 'تعذر إرسال الرد. يرجى المحاولة مرة أخرى.'
+            : 'Failed to submit RSVP. Please try again.'),
+      );
     } finally {
       setIsSubmittingRsvp(false);
     }
@@ -314,6 +430,7 @@ export function InvitationPage() {
 
     setIsSubmittingWish(true);
     setWishFeedback(null);
+    setWishError(false);
 
     try {
       if (token && token !== 'demo' && token !== 'preview') {
@@ -322,7 +439,7 @@ export function InvitationPage() {
           message: wishMessage.trim(),
         });
         setWishFeedback(res.message || invT.wishes.success);
-        setWishes(prev => [
+        setWishes((prev) => [
           {
             id: res.wish?.id || String(Date.now()),
             author_name: res.wish?.authorName || wishAuthor.trim(),
@@ -333,7 +450,7 @@ export function InvitationPage() {
         ]);
       } else {
         setWishFeedback(invT.wishes.success);
-        setWishes(prev => [
+        setWishes((prev) => [
           {
             id: String(Date.now()),
             author_name: wishAuthor.trim(),
@@ -345,24 +462,37 @@ export function InvitationPage() {
       }
       setWishMessage('');
     } catch (err: any) {
-      setWishFeedback(err?.message || 'Failed to submit wish.');
+      setWishError(true);
+      setWishFeedback(
+        err?.message ||
+          (isAr
+            ? 'تعذر إرسال التهنئة. يرجى المحاولة مرة أخرى.'
+            : 'Failed to submit wish. Please try again.'),
+      );
     } finally {
       setIsSubmittingWish(false);
     }
   };
 
   // Copy Link
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(window.location.href);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2500);
+  const handleCopyLink = async () => {
+    setCopyError(false);
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopiedLink(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      setCopyError(true);
+    }
   };
 
   // Formatted Date
+  const eventDate = data?.event.date;
   const formattedDate = useMemo(() => {
-    if (!data?.event.date) return '';
+    if (!eventDate) return '';
     try {
-      const d = new Date(data.event.date);
+      const d = new Date(eventDate);
       return new Intl.DateTimeFormat(isAr ? 'ar-JO' : 'en-US', {
         weekday: 'long',
         year: 'numeric',
@@ -372,18 +502,24 @@ export function InvitationPage() {
         minute: '2-digit',
       }).format(d);
     } catch {
-      return data.event.date;
+      return eventDate;
     }
-  }, [data?.event.date, isAr]);
+  }, [eventDate, isAr]);
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-ivory flex flex-col items-center justify-center p-6 text-center">
+      <main
+        role="status"
+        aria-busy="true"
+        className="min-h-screen bg-ivory flex flex-col items-center justify-center p-6 text-center"
+      >
         <div className="w-12 h-12 rounded-full border-4 border-brass/30 border-t-brass animate-spin mb-4" />
         <p className="font-heading text-lg text-teal tracking-wide animate-pulse">
-          {isAr ? 'لحظتك، بأجمل صورة… جارٍ تجهيز دعوتك' : 'Preparing your personalized invitation…'}
+          {isAr
+            ? 'لحظتك، بأجمل صورة… جارٍ تجهيز دعوتك'
+            : 'Preparing your personalized invitation…'}
         </p>
-      </div>
+      </main>
     );
   }
 
@@ -393,7 +529,9 @@ export function InvitationPage() {
         <div className="w-16 h-16 rounded-2xl bg-clay/10 text-clay flex items-center justify-center mb-4">
           <CloseIcon />
         </div>
-        <h1 className="font-heading text-2xl text-teal mb-2">{invT.errors.notFound}</h1>
+        <h1 className="font-heading text-2xl text-teal mb-2">
+          {invT.errors.notFound}
+        </h1>
         <p className="text-ink/70 max-w-md mb-6">{invT.errors.notFoundDesc}</p>
         <Link
           to="/"
@@ -409,10 +547,13 @@ export function InvitationPage() {
   const isAlreadyResponded = guest.status !== 'PENDING' && !isEditingRsvp;
 
   return (
-    <div className="min-h-screen bg-ivory text-ink selection:bg-brass/20 selection:text-teal font-body relative overflow-x-hidden">
+    <div className="journey-invitation min-h-screen bg-ivory text-ink selection:bg-brass/20 selection:text-teal font-body relative overflow-x-hidden">
+      <a href="#invitation-main" className="skip-link">
+        {isAr ? 'انتقل إلى الدعوة' : 'Skip to invitation'}
+      </a>
       {/* Background Audio Element */}
       {event.musicUrl && (
-        <audio ref={audioRef} src={event.musicUrl} loop preload="auto" />
+        <audio ref={audioRef} src={event.musicUrl} loop preload="none" />
       )}
 
       {/* Top Floating Navigation Bar */}
@@ -434,6 +575,7 @@ export function InvitationPage() {
                     : 'bg-sand-card text-teal border-sand-border hover:border-brass'
                 }`}
                 aria-label={isPlayingAudio ? invT.audio.pause : invT.audio.play}
+                aria-pressed={isPlayingAudio}
               >
                 {isPlayingAudio ? <VolumeOnIcon /> : <VolumeOffIcon />}
                 <span className="hidden sm:inline">
@@ -456,7 +598,18 @@ export function InvitationPage() {
       </header>
 
       {/* Main Container */}
-      <main className="pt-20 pb-24 px-4 sm:px-6 max-w-3xl mx-auto">
+      <main
+        id="invitation-main"
+        tabIndex={-1}
+        className="pt-20 pb-24 px-4 sm:px-6 max-w-3xl mx-auto"
+      >
+        {isPreview && (
+          <p className="journey-preview-notice">
+            {isAr
+              ? 'معاينة تجريبية · الردود والتهاني هنا للاستكشاف فقط'
+              : 'Sample invitation · Explore RSVP and wishes in preview mode'}
+          </p>
+        )}
         {/* ========================================================================= */}
         {/* ENVELOPE UNSEALING EXPERIENCE (If not yet opened)                          */}
         {/* ========================================================================= */}
@@ -472,9 +625,7 @@ export function InvitationPage() {
               <h1 className="font-heading text-3xl sm:text-4xl text-teal">
                 {guest.name}
               </h1>
-              <p className="text-sm text-ink/70">
-                {invT.cordiallyInvited}
-              </p>
+              <p className="text-sm text-ink/70">{invT.cordiallyInvited}</p>
             </div>
 
             {/* Interactive Royal Envelope Device */}
@@ -492,8 +643,17 @@ export function InvitationPage() {
                 {/* Envelope Crest & Monogram */}
                 <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-[#1A454A] border border-brass/40 flex items-center justify-center text-brass shadow-inner">
                   <svg width="32" height="32" viewBox="0 0 64 64" fill="none">
-                    <path d="M15 46V24l17 15 17-15v22" stroke="#F6F0E6" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-                    <path d="M32 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#B88A4A" />
+                    <path
+                      d="M15 46V24l17 15 17-15v22"
+                      stroke="#F6F0E6"
+                      strokeWidth="4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d="M32 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"
+                      fill="#B88A4A"
+                    />
                   </svg>
                 </div>
 
@@ -527,7 +687,9 @@ export function InvitationPage() {
             </div>
 
             <p className="text-xs text-ink/50 mt-8">
-              {isAr ? 'لحظتك، بأجمل صورة • ميرا للدعوات' : 'Invitations worth opening • Mira'}
+              {isAr
+                ? 'لحظتك، بأجمل صورة • ميرا للدعوات'
+                : 'Invitations worth opening • Mira'}
             </p>
           </section>
         ) : (
@@ -552,16 +714,18 @@ export function InvitationPage() {
                 {invT.cordiallyInvited}
               </span>
 
-              <h1 className="font-heading text-3xl sm:text-5xl text-teal font-normal mb-4 tracking-tight leading-snug">
+              <h1
+                ref={openedHeadingRef}
+                tabIndex={-1}
+                className="font-heading text-3xl sm:text-5xl text-teal font-normal mb-4 tracking-tight leading-snug"
+              >
                 {event.title}
               </h1>
 
               {/* Guest Greeting Pill */}
               <div className="inline-flex items-center gap-2 bg-ivory border border-sand-border px-4 py-1.5 rounded-full text-sm text-ink mb-8 shadow-inner">
                 <span className="w-2 h-2 rounded-full bg-brass" />
-                <span>
-                  {invT.rsvp.greeting.replace('{name}', guest.name)}
-                </span>
+                <span>{invT.rsvp.greeting.replace('{name}', guest.name)}</span>
                 {guest.companionsAllowed > 0 && (
                   <span className="text-xs text-ink/60 border-s border-sand-border ps-2 ms-1">
                     {isAr
@@ -615,49 +779,7 @@ export function InvitationPage() {
                 </div>
               </div>
 
-              {/* Countdown Timer */}
-              <div className="py-6 border-y border-sand-border">
-                <p className="text-xs uppercase tracking-widest text-ink/60 mb-4 font-medium">
-                  {invT.countdown.until}
-                </p>
-                <div className="flex items-center justify-center gap-3 sm:gap-6">
-                  <div className="w-16 sm:w-20 py-2.5 rounded-2xl bg-teal text-ivory shadow-sm">
-                    <span className="block font-heading text-2xl sm:text-3xl font-normal text-brass">
-                      {String(timeLeft.days).padStart(2, '0')}
-                    </span>
-                    <span className="text-[10px] sm:text-xs text-ivory/80 uppercase">
-                      {invT.countdown.days}
-                    </span>
-                  </div>
-                  <span className="text-xl font-heading text-brass self-center">:</span>
-                  <div className="w-16 sm:w-20 py-2.5 rounded-2xl bg-teal text-ivory shadow-sm">
-                    <span className="block font-heading text-2xl sm:text-3xl font-normal text-brass">
-                      {String(timeLeft.hours).padStart(2, '0')}
-                    </span>
-                    <span className="text-[10px] sm:text-xs text-ivory/80 uppercase">
-                      {invT.countdown.hours}
-                    </span>
-                  </div>
-                  <span className="text-xl font-heading text-brass self-center">:</span>
-                  <div className="w-16 sm:w-20 py-2.5 rounded-2xl bg-teal text-ivory shadow-sm">
-                    <span className="block font-heading text-2xl sm:text-3xl font-normal text-brass">
-                      {String(timeLeft.minutes).padStart(2, '0')}
-                    </span>
-                    <span className="text-[10px] sm:text-xs text-ivory/80 uppercase">
-                      {invT.countdown.minutes}
-                    </span>
-                  </div>
-                  <span className="text-xl font-heading text-brass self-center">:</span>
-                  <div className="w-16 sm:w-20 py-2.5 rounded-2xl bg-teal text-ivory shadow-sm">
-                    <span className="block font-heading text-2xl sm:text-3xl font-normal text-brass">
-                      {String(timeLeft.seconds).padStart(2, '0')}
-                    </span>
-                    <span className="text-[10px] sm:text-xs text-ivory/80 uppercase">
-                      {invT.countdown.seconds}
-                    </span>
-                  </div>
-                </div>
-              </div>
+              <InvitationCountdown date={event.date} />
 
               {/* Action buttons (Share / Copy link) */}
               <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
@@ -667,9 +789,21 @@ export function InvitationPage() {
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-sand-border text-xs font-medium text-teal hover:bg-ivory transition-colors"
                 >
                   <ShareIcon />
-                  <span>{copiedLink ? invT.share.copied : invT.share.copyLink}</span>
+                  <span>
+                    {copiedLink ? invT.share.copied : invT.share.copyLink}
+                  </span>
                 </button>
               </div>
+              <p className="sr-only" role="status">
+                {copiedLink ? invT.share.copied : ''}
+              </p>
+              {copyError && (
+                <p className="journey-error" role="alert">
+                  {isAr
+                    ? 'تعذر نسخ الرابط. يمكنك نسخه من شريط العنوان.'
+                    : 'Could not copy the link. You can copy it from the address bar.'}
+                </p>
+              )}
             </article>
 
             {/* Gallery Section (If photos exist) */}
@@ -684,13 +818,21 @@ export function InvitationPage() {
                   </h2>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  {event.gallery.map((img) => (
-                    <div key={img.id} className="aspect-[4/5] rounded-2xl overflow-hidden border border-sand-border shadow-sm group">
+                  {event.gallery.map((img, index) => (
+                    <div
+                      key={img.id}
+                      className="aspect-[4/5] rounded-2xl overflow-hidden border border-sand-border shadow-sm group"
+                    >
                       <img
                         src={img.imageUrl}
-                        alt="Event memory"
+                        alt={
+                          isAr
+                            ? `ذكرى من المناسبة ${index + 1}`
+                            : `Celebration memory ${index + 1}`
+                        }
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         loading="lazy"
+                        decoding="async"
                       />
                     </div>
                   ))}
@@ -701,7 +843,10 @@ export function InvitationPage() {
             {/* ========================================================================= */}
             {/* INTERACTIVE RSVP SECTION                                                  */}
             {/* ========================================================================= */}
-            <section id="rsvp-section" className="bg-sand-card rounded-3xl p-6 sm:p-10 shadow-xl border border-sand-border text-center">
+            <section
+              id="rsvp-section"
+              className="bg-sand-card rounded-3xl p-6 sm:p-10 shadow-xl border border-sand-border text-center"
+            >
               <span className="text-xs uppercase tracking-widest text-brass font-semibold">
                 {invT.rsvp.sectionTitle}
               </span>
@@ -711,14 +856,28 @@ export function InvitationPage() {
               <p className="text-sm text-ink/70 max-w-md mx-auto mb-8">
                 {invT.rsvp.prompt}
               </p>
+              {rsvpFeedback && (
+                <div
+                  role={rsvpError ? 'alert' : 'status'}
+                  className={rsvpError ? 'journey-error' : 'journey-success'}
+                >
+                  {rsvpFeedback}
+                </div>
+              )}
 
               {/* Already Responded State Banner */}
               {isAlreadyResponded ? (
                 <div className="bg-ivory border border-sand-border rounded-2xl p-6 max-w-lg mx-auto text-center space-y-4">
-                  <div className={`w-12 h-12 rounded-full mx-auto flex items-center justify-center text-ivory ${
-                    guest.status === 'ACCEPTED' ? 'bg-teal' : 'bg-clay'
-                  }`}>
-                    {guest.status === 'ACCEPTED' ? <CheckIcon /> : <CloseIcon />}
+                  <div
+                    className={`w-12 h-12 rounded-full mx-auto flex items-center justify-center text-ivory ${
+                      guest.status === 'ACCEPTED' ? 'bg-teal' : 'bg-clay'
+                    }`}
+                  >
+                    {guest.status === 'ACCEPTED' ? (
+                      <CheckIcon />
+                    ) : (
+                      <CloseIcon />
+                    )}
                   </div>
                   <div>
                     <h3 className="font-heading text-xl text-teal">
@@ -731,13 +890,14 @@ export function InvitationPage() {
                         ? invT.rsvp.confirmedDesc
                         : invT.rsvp.declinedDesc}
                     </p>
-                    {guest.status === 'ACCEPTED' && guest.companionsConfirmed > 0 && (
-                      <p className="text-xs text-brass font-medium mt-2">
-                        {isAr
-                          ? `المرافقون المؤكدون: ${guest.companionsConfirmed}`
-                          : `Confirmed companions: ${guest.companionsConfirmed}`}
-                      </p>
-                    )}
+                    {guest.status === 'ACCEPTED' &&
+                      guest.companionsConfirmed > 0 && (
+                        <p className="text-xs text-brass font-medium mt-2">
+                          {isAr
+                            ? `المرافقون المؤكدون: ${guest.companionsConfirmed}`
+                            : `Confirmed companions: ${guest.companionsConfirmed}`}
+                        </p>
+                      )}
                   </div>
                   <button
                     type="button"
@@ -749,12 +909,21 @@ export function InvitationPage() {
                 </div>
               ) : (
                 /* RSVP Form */
-                <form onSubmit={handleRsvpSubmit} className="max-w-lg mx-auto text-start space-y-6">
+                <form
+                  onSubmit={handleRsvpSubmit}
+                  aria-busy={isSubmittingRsvp}
+                  className="max-w-lg mx-auto text-start space-y-6"
+                >
                   {/* Two Choices Cards */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <fieldset
+                    className="journey-rsvp-choices grid grid-cols-1 sm:grid-cols-2 gap-4"
+                    disabled={isSubmittingRsvp}
+                  >
+                    <legend className="sr-only">{invT.rsvp.prompt}</legend>
                     {/* Accept Choice */}
                     <button
                       type="button"
+                      aria-pressed={selectedStatus === 'ACCEPTED'}
                       onClick={() => setSelectedStatus('ACCEPTED')}
                       className={`p-4 rounded-2xl border-2 text-start transition-all flex items-start gap-3 ${
                         selectedStatus === 'ACCEPTED'
@@ -762,19 +931,25 @@ export function InvitationPage() {
                           : 'border-sand-border hover:border-teal/40 bg-sand-card'
                       }`}
                     >
-                      <div className={`w-5 h-5 rounded-full border-2 mt-0.5 flex items-center justify-center ${
-                        selectedStatus === 'ACCEPTED'
-                          ? 'border-teal bg-teal text-ivory'
-                          : 'border-sand-border'
-                      }`}>
-                        {selectedStatus === 'ACCEPTED' && <span className="w-2 h-2 rounded-full bg-ivory" />}
+                      <div
+                        className={`w-5 h-5 rounded-full border-2 mt-0.5 flex items-center justify-center ${
+                          selectedStatus === 'ACCEPTED'
+                            ? 'border-teal bg-teal text-ivory'
+                            : 'border-sand-border'
+                        }`}
+                      >
+                        {selectedStatus === 'ACCEPTED' && (
+                          <span className="w-2 h-2 rounded-full bg-ivory" />
+                        )}
                       </div>
                       <div>
                         <span className="block text-sm font-semibold text-teal">
                           {invT.rsvp.acceptChoice}
                         </span>
                         <span className="text-[11px] text-ink/60">
-                          {isAr ? 'يشرفنا مشاركتكم الفرحة' : 'Joyfully accepting'}
+                          {isAr
+                            ? 'يشرفنا مشاركتكم الفرحة'
+                            : 'Joyfully accepting'}
                         </span>
                       </div>
                     </button>
@@ -782,6 +957,7 @@ export function InvitationPage() {
                     {/* Decline Choice */}
                     <button
                       type="button"
+                      aria-pressed={selectedStatus === 'DECLINED'}
                       onClick={() => setSelectedStatus('DECLINED')}
                       className={`p-4 rounded-2xl border-2 text-start transition-all flex items-start gap-3 ${
                         selectedStatus === 'DECLINED'
@@ -789,12 +965,16 @@ export function InvitationPage() {
                           : 'border-sand-border hover:border-clay/40 bg-sand-card'
                       }`}
                     >
-                      <div className={`w-5 h-5 rounded-full border-2 mt-0.5 flex items-center justify-center ${
-                        selectedStatus === 'DECLINED'
-                          ? 'border-clay bg-clay text-ivory'
-                          : 'border-sand-border'
-                      }`}>
-                        {selectedStatus === 'DECLINED' && <span className="w-2 h-2 rounded-full bg-ivory" />}
+                      <div
+                        className={`w-5 h-5 rounded-full border-2 mt-0.5 flex items-center justify-center ${
+                          selectedStatus === 'DECLINED'
+                            ? 'border-clay bg-clay text-ivory'
+                            : 'border-sand-border'
+                        }`}
+                      >
+                        {selectedStatus === 'DECLINED' && (
+                          <span className="w-2 h-2 rounded-full bg-ivory" />
+                        )}
                       </div>
                       <div>
                         <span className="block text-sm font-semibold text-clay">
@@ -805,45 +985,86 @@ export function InvitationPage() {
                         </span>
                       </div>
                     </button>
-                  </div>
+                  </fieldset>
 
                   {/* Companions Selector (If Accepted and allowed > 0) */}
-                  {selectedStatus === 'ACCEPTED' && guest.companionsAllowed > 0 && (
-                    <div className="p-4 rounded-2xl bg-ivory/80 border border-sand-border space-y-2 animate-fade-in">
-                      <label className="block text-xs font-medium text-teal">
-                        {invT.rsvp.companionsPrompt.replace('{max}', String(guest.companionsAllowed))}
-                      </label>
-                      <div className="flex items-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() => setCompanions(Math.max(0, companions - 1))}
-                          className="w-10 h-10 rounded-xl bg-sand-card border border-sand-border flex items-center justify-center text-teal font-bold hover:bg-sand-border/30 transition-colors"
+                  {selectedStatus === 'ACCEPTED' &&
+                    guest.companionsAllowed > 0 && (
+                      <div className="p-4 rounded-2xl bg-ivory/80 border border-sand-border space-y-2 animate-fade-in">
+                        <p
+                          id="invitation-companions-label"
+                          className="block text-xs font-medium text-teal"
                         >
-                          -
-                        </button>
-                        <span className="w-12 text-center font-heading text-xl text-teal">
-                          {companions}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setCompanions(Math.min(guest.companionsAllowed, companions + 1))}
-                          className="w-10 h-10 rounded-xl bg-sand-card border border-sand-border flex items-center justify-center text-teal font-bold hover:bg-sand-border/30 transition-colors"
+                          {invT.rsvp.companionsPrompt.replace(
+                            '{max}',
+                            String(guest.companionsAllowed),
+                          )}
+                        </p>
+                        <div
+                          className="journey-companions flex items-center gap-3"
+                          role="group"
+                          aria-labelledby="invitation-companions-label"
                         >
-                          +
-                        </button>
-                        <span className="text-xs text-ink/60 ms-2">
-                          {isAr ? 'مرافق(ين)' : 'attending companion(s)'}
-                        </span>
+                          <button
+                            type="button"
+                            aria-label={
+                              isAr ? 'تقليل عدد المرافقين' : 'Fewer companions'
+                            }
+                            disabled={companions <= 0 || isSubmittingRsvp}
+                            onClick={() =>
+                              setCompanions(Math.max(0, companions - 1))
+                            }
+                            className="w-10 h-10 rounded-xl bg-sand-card border border-sand-border flex items-center justify-center text-teal font-bold hover:bg-sand-border/30 transition-colors"
+                          >
+                            -
+                          </button>
+                          <output
+                            className="w-12 text-center font-heading text-xl text-teal"
+                            aria-live="polite"
+                          >
+                            {companions}
+                          </output>
+                          <button
+                            type="button"
+                            aria-label={
+                              isAr ? 'زيادة عدد المرافقين' : 'More companions'
+                            }
+                            disabled={
+                              companions >= guest.companionsAllowed ||
+                              isSubmittingRsvp
+                            }
+                            onClick={() =>
+                              setCompanions(
+                                Math.min(
+                                  guest.companionsAllowed,
+                                  companions + 1,
+                                ),
+                              )
+                            }
+                            className="w-10 h-10 rounded-xl bg-sand-card border border-sand-border flex items-center justify-center text-teal font-bold hover:bg-sand-border/30 transition-colors"
+                          >
+                            +
+                          </button>
+                          <span className="text-xs text-ink/60 ms-2">
+                            {isAr ? 'مرافق(ين)' : 'attending companion(s)'}
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
 
                   {/* Notes / Dietary Textarea */}
                   <div>
-                    <label className="block text-xs font-medium text-teal mb-1">
-                      {isAr ? 'ملاحظات إضافية أو تهنئة' : 'Notes or Dietary Requirements'}
+                    <label
+                      htmlFor="invitation-notes"
+                      className="block text-xs font-medium text-teal mb-1"
+                    >
+                      {isAr
+                        ? 'ملاحظات إضافية أو تهنئة'
+                        : 'Notes or Dietary Requirements'}
                     </label>
                     <textarea
+                      id="invitation-notes"
+                      disabled={isSubmittingRsvp}
                       rows={2}
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
@@ -851,13 +1072,6 @@ export function InvitationPage() {
                       className="w-full px-4 py-2.5 rounded-xl bg-sand-card border border-sand-border text-sm text-ink focus:outline-none focus:border-brass resize-none"
                     />
                   </div>
-
-                  {/* Feedback Message */}
-                  {rsvpFeedback && (
-                    <div className="p-3 rounded-xl bg-teal/10 border border-teal/20 text-teal text-xs text-center font-medium">
-                      {rsvpFeedback}
-                    </div>
-                  )}
 
                   {/* Submit Button */}
                   <div className="flex items-center gap-3 pt-2">
@@ -906,10 +1120,20 @@ export function InvitationPage() {
               </div>
 
               {/* Wish Submission Form */}
-              <form onSubmit={handleWishSubmit} className="max-w-xl mx-auto mb-10 space-y-3">
+              <form
+                onSubmit={handleWishSubmit}
+                aria-busy={isSubmittingWish}
+                className="max-w-xl mx-auto mb-10 space-y-3"
+              >
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="sm:col-span-1">
+                    <label htmlFor="invitation-wish-author" className="sr-only">
+                      {invT.wishes.namePlaceholder}
+                    </label>
                     <input
+                      id="invitation-wish-author"
+                      autoComplete="name"
+                      disabled={isSubmittingWish}
                       type="text"
                       required
                       value={wishAuthor}
@@ -919,7 +1143,15 @@ export function InvitationPage() {
                     />
                   </div>
                   <div className="sm:col-span-2">
+                    <label
+                      htmlFor="invitation-wish-message"
+                      className="sr-only"
+                    >
+                      {invT.wishes.messagePlaceholder}
+                    </label>
                     <input
+                      id="invitation-wish-message"
+                      disabled={isSubmittingWish}
                       type="text"
                       required
                       value={wishMessage}
@@ -931,13 +1163,22 @@ export function InvitationPage() {
                 </div>
 
                 {wishFeedback && (
-                  <p className="text-xs text-teal font-medium text-center">{wishFeedback}</p>
+                  <p
+                    role={wishError ? 'alert' : 'status'}
+                    className={wishError ? 'journey-error' : 'journey-success'}
+                  >
+                    {wishFeedback}
+                  </p>
                 )}
 
                 <div className="text-end">
                   <button
                     type="submit"
-                    disabled={isSubmittingWish || !wishMessage.trim() || !wishAuthor.trim()}
+                    disabled={
+                      isSubmittingWish ||
+                      !wishMessage.trim() ||
+                      !wishAuthor.trim()
+                    }
                     className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-brass text-ivory text-xs font-semibold hover:bg-brass/90 disabled:opacity-50 transition-all shadow-sm"
                   >
                     {isSubmittingWish ? (
@@ -969,7 +1210,9 @@ export function InvitationPage() {
                           {w.author_name || w.authorName}
                         </span>
                         <span className="text-[10px] text-ink/50">
-                          {new Date(w.createdAt).toLocaleDateString(isAr ? 'ar-JO' : 'en-US')}
+                          {new Date(w.createdAt).toLocaleDateString(
+                            isAr ? 'ar-JO' : 'en-US',
+                          )}
                         </span>
                       </div>
                       <p className="text-sm text-ink/80 leading-relaxed font-sans">

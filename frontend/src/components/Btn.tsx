@@ -1,4 +1,8 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type {
+  AnchorHTMLAttributes,
+  ButtonHTMLAttributes,
+  ReactNode,
+} from 'react';
 import { Link } from 'react-router-dom';
 
 type Variant = 'primary' | 'secondary' | 'ghost';
@@ -27,30 +31,47 @@ export function Btn({
   rel,
   ...rest
 }: BtnProps) {
-  const cls = `brand-btn brand-btn--${variant} brand-btn--${size} ${className}`.trim();
+  const cls =
+    `brand-btn brand-btn--${variant} brand-btn--${size} ${className}`.trim();
   const inner = (
     <>
       <span className="brand-btn__label">{children}</span>
-      {icon && <span className="brand-btn__icon" aria-hidden="true">{icon}</span>}
+      {icon && (
+        <span className="brand-btn__icon" aria-hidden="true">
+          {icon}
+        </span>
+      )}
     </>
   );
 
   if (href) {
     return (
-      <a className={cls} href={href} target={target} rel={rel}>
+      <a
+        {...(rest as AnchorHTMLAttributes<HTMLAnchorElement>)}
+        className={cls}
+        href={href}
+        target={target}
+        rel={rel}
+      >
         {inner}
       </a>
     );
   }
   if (to) {
     return (
-      <Link className={cls} to={to}>
+      <Link
+        {...(rest as AnchorHTMLAttributes<HTMLAnchorElement>)}
+        className={cls}
+        to={to}
+        target={target}
+        rel={rel}
+      >
         {inner}
       </Link>
     );
   }
   return (
-    <button className={cls} {...rest}>
+    <button type="button" className={cls} {...rest}>
       {inner}
     </button>
   );

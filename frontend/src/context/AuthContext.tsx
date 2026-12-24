@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import React, { createContext, useContext, useState, useMemo, useCallback } from 'react';
 import type { UserProfile } from '../services/types';
 import { authService } from '../services/authService';
 
@@ -15,11 +15,6 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(() => authService.getCurrentUser());
-
-  useEffect(() => {
-    const current = authService.getCurrentUser();
-    setUser(current);
-  }, []);
 
   const sendOtp = useCallback(async (phone: string) => {
     return authService.sendOtp(phone);
