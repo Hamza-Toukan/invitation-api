@@ -261,12 +261,16 @@ export const adminApi = {
    * Platform KPIs, revenue in JOD, event publication status, RSVP confirmation rate
    */
   getDashboardAnalytics: async (): Promise<AdminDashboardAnalytics> => {
-    const res = await requestWithFallback<AdminDashboardAnalytics>(
+    const response = await requestWithFallback<AdminDashboardAnalytics | { data: AdminDashboardAnalytics }>(
       '/admin/analytics/dashboard',
       '/admin/analytics',
       'GET'
     );
 
+    const res = 'data' in response ? response.data : response;
+    if (!res?.revenue || !res.events || !res.guests || !res.verifications) {
+      throw new Error('Incomplete dashboard analytics response');
+    }
     return {
       ...res,
       totalRevenue: res.revenue?.totalJod ?? 0,

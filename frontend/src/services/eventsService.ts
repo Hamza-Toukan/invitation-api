@@ -12,68 +12,14 @@ import type {
   EventGalleryItem,
 } from './types';
 
-const DEFAULT_EVENT: EventDetails = {
-  id: 'event-active',
-  host_id: 'current-host',
-  template_id: 'classic-royal-wedding',
-  event_title: 'حفل زفاف مبارك — Mira Celebration',
-  event_date: new Date(Date.now() + 1000 * 60 * 60 * 24 * 14).toISOString(),
-  location_name: 'قاعة اللؤلؤة الملكية',
-  location_url: null,
-  music_url: null,
-  slug: null,
-  status: 'DRAFT',
-  template: {
-    id: 't-1',
-    name: 'القالب الملكي الكلاسيكي',
-    slug: 'classic-royal-wedding',
-    category: 'WEDDING',
-    preview_image_url: '/templates/romance.jpg',
-  },
-  gallery: [],
-  rsvpSummary: {
-    totalGuests: 0,
-    acceptedCount: 0,
-    declinedCount: 0,
-    pendingCount: 0,
-    checkedInCount: 0,
-  },
-  createdAt: new Date().toISOString(),
-  updatedAt: new Date().toISOString(),
-};
-
 export const eventsService = {
-  /**
-   * Get host events from real backend eventsApi
-   */
-  async getMyEvents(): Promise<EventDetails[]> {
-    try {
-      const events = await eventsApi.getMyEvents();
-      if (Array.isArray(events) && events.length > 0) return events;
-      return [DEFAULT_EVENT];
-    } catch {
-      return [DEFAULT_EVENT];
-    }
+  getMyEvents: eventsApi.getMyEvents,
+
+  async getMyEvent(): Promise<EventDetails | null> {
+    return (await eventsApi.getMyEvents())[0] ?? null;
   },
 
-  async getMyEvent(): Promise<EventDetails> {
-    try {
-      const events = await eventsApi.getMyEvents();
-      if (Array.isArray(events) && events.length > 0) return events[0];
-      return DEFAULT_EVENT;
-    } catch {
-      return DEFAULT_EVENT;
-    }
-  },
-
-  async getEventById(id: string): Promise<EventDetails> {
-    try {
-      return await eventsApi.getEventById(id);
-    } catch {
-      return DEFAULT_EVENT;
-    }
-  },
-
+  getEventById: eventsApi.getEventById,
   async createEvent(data: CreateEventRequest): Promise<EventDetails> {
     return eventsApi.createEvent(data);
   },

@@ -22,6 +22,9 @@ const DashboardPage = lazy(() =>
 const InvitationPage = lazy(() =>
   import('./pages/InvitationPage').then((m) => ({ default: m.InvitationPage })),
 );
+const InvitationPreviewPage = lazy(() =>
+  import('./pages/InvitationPreviewPage').then((m) => ({ default: m.InvitationPreviewPage })),
+);
 const AdminOrdersPage = lazy(() =>
   import('./pages/admin/AdminOrdersPage').then((m) => ({
     default: m.AdminOrdersPage,
@@ -73,6 +76,8 @@ function AppRoutes() {
             <Route path="/templates" element={<TemplatesPage />} />
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/invite/:token" element={<InvitationPage />} />
+            <Route path="/preview/:token" element={<InvitationPreviewPage />} />
+            <Route path="/dashboard/preview/:eventId" element={<InvitationPreviewPage />} />
             <Route path="/invite" element={<InvitationPage />} />
             <Route element={<AdminRoute />}>
               <Route

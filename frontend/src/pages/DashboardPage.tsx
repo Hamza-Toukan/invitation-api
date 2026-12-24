@@ -6,7 +6,7 @@ import {
   useCallback,
   type FormEvent,
 } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useLang } from '../i18n/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { eventsService } from '../services/eventsService';
@@ -23,6 +23,8 @@ import type {
 import { BrandLogo } from '../components/BrandLogo';
 import { LangSwitch } from '../components/LangSwitch';
 import { Btn } from '../components/Btn';
+import { DraftDesignEditor } from '../components/DraftDesignEditor';
+import { CreateDraftForm } from '../components/CreateDraftForm';
 import '../styles/workspace.css';
 
 // Icons
@@ -867,12 +869,10 @@ export function DashboardPage() {
             </h2>
             <p>
               {lang === 'ar'
-                ? 'لا توجد مناسبة مرتبطة بحسابك بعد. تصفح التصاميم وتواصل معنا للبدء.'
-                : 'There is no event linked to your account yet. Explore our designs and contact us to get started.'}
+                ? 'أنشئ مسودة لتبدأ بتعديل دعوتك.'
+                : 'Create a draft to start editing your invitation.'}
             </p>
-            <Link className="workspace-action" to="/templates">
-              {lang === 'ar' ? 'استكشف التصاميم' : 'Explore the collection'}
-            </Link>
+            <CreateDraftForm />
           </div>
         ) : null}
         {event && !isLoading && !loadError && (
@@ -977,7 +977,9 @@ export function DashboardPage() {
                   >
                     <Btn
                       href={
-                        event.slug
+                        event.status === 'DRAFT'
+                          ? `/dashboard/preview/${event.id}`
+                          : event.slug
                           ? `/invite/${event.slug}`
                           : event.template.demoUrl &&
                               !event.template.demoUrl.includes('pages.dev')
@@ -1067,6 +1069,10 @@ export function DashboardPage() {
 
                 <EventCountdown date={event.event_date} />
               </div>
+            )}
+
+            {event?.status === 'DRAFT' && (
+              <DraftDesignEditor key={event.id} eventId={event.id} templateSlug={event.template.slug} />
             )}
 
             {/* RSVP Stats Grid & Donut Chart */}

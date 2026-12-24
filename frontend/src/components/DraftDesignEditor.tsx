@@ -1,0 +1,127 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { useLang } from '../i18n/LanguageContext';
+import { designApi, type InvitationDesign } from '../services/api/design.api';
+
+const textFields = ['heading', 'welcomeMessage', 'closingText', 'announcementText', 'achievementText'] as const;
+const colors = ['primaryColor', 'backgroundColor', 'textColor'] as const;
+const labels = {
+  heading: ['العنوان', 'Heading'],
+  welcomeMessage: ['رسالة الترحيب', 'Welcome message'],
+  closingText: ['النص الختامي', 'Closing text'],
+  announcementText: ['إعلان الخطوبة', 'Engagement announcement'],
+  achievementText: ['نص التخرّج', 'Graduation message'],
+  primaryColor: ['اللون الأساسي', 'Accent color'],
+  backgroundColor: ['لون الخلفية', 'Background color'],
+  textColor: ['لون النص', 'Text color'],
+};
+
+export function DraftDesignEditor({ eventId, templateSlug }: { eventId: string; templateSlug: string }) {
+  const { lang } = useLang();
+  const ar = lang === 'ar';
+  const [open, setOpen] = useState(false);
+  const [design, setDesign] = useState<InvitationDesign>();
+  const [revision, setRevision] = useState(0);
+  const [options, setOptions] = useState<Awaited<ReturnType<typeof designApi.options>>>();
+  const [link, setLink] = useState<Awaited<ReturnType<typeof designApi.createPreview>>>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    Promise.all([designApi.load(eventId), designApi.options(templateSlug)])
+      .then(([state, choices]) => {
+        if (!active) return;
+        setDesign(state.draft);
+        setRevision(state.revision);
+        setOptions(choices);
+      })
+      .catch((err: unknown) => {
+        if (active) setError(err instanceof Error ? err.message : String(err));
+      });
+    return () => { active = false; };
+  }, [eventId, open, templateSlug]);
+
+  function edit(field: keyof InvitationDesign, value: string) {
+    setDesign((current) => current && { ...current, [field]: value });
+    setSaved(false);
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!design || !options) return;
+    const intent = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value');
+    setBusy(true);
+    setError('');
+    setSaved(false);
+    try {
+      const fields = textFields.filter((field) => field in options.textLimits);
+      const changes = Object.fromEntries([...fields, ...colors, 'font' as const]
+        .map((field) => [field, design[field]]));
+      const state = await designApi.save(eventId, revision, changes);
+      setDesign(state.draft);
+      setRevision(state.revision);
+      setSaved(true);
+      if (intent === 'preview') setLink(await designApi.createPreview(eventId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!open) {
+    return <button type="button" className="workspace-button" onClick={() => setOpen(true)}>
+      {ar ? 'تعديل التصميم والمعاينة' : 'Edit design and preview'}
+    </button>;
+  }
+
+  return (
+    <section className="workspace-card my-4 p-5">
+      <h2 className="mb-3 text-xl font-semibold">{ar ? 'تصميم الدعوة' : 'Invitation design'}</h2>
+      {error && <p role="alert">{error}</p>}
+      {!design && !error && <p role="status">{ar ? 'جارٍ تحميل التصميم…' : 'Loading design…'}</p>}
+      {design && options && (
+        <form onSubmit={save} className="grid gap-4">
+          <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
+            {textFields.filter((field) => field in options.textLimits).map((field) => (
+              <label key={field} className="grid gap-1">
+                {labels[field][ar ? 0 : 1]}
+                <input className="rounded border p-2" value={design[field] ?? ''} required={field === 'heading'}
+                  maxLength={options.textLimits[field]} onChange={(e) => edit(field, e.target.value)} />
+              </label>
+            ))}
+            {colors.map((field) => (
+              <label key={field} className="flex items-center gap-2">
+                {labels[field][ar ? 0 : 1]}
+                <input type="color" value={design[field]} onChange={(e) => edit(field, e.target.value)} />
+              </label>
+            ))}
+            <label className="flex items-center gap-2">
+              {ar ? 'الخط' : 'Font'}
+              <select className="rounded border p-2" value={design.font} onChange={(e) => edit('font', e.target.value)}>
+                {options.fonts.map((font) => <option key={font}>{font}</option>)}
+              </select>
+            </label>
+          </fieldset>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className="workspace-button" disabled={busy}>{ar ? 'حفظ المسودة' : 'Save draft'}</button>
+            <button type="submit" className="workspace-button" disabled={busy} value="preview">
+              {ar ? 'حفظ وإنشاء رابط معاينة' : 'Save and create preview link'}
+            </button>
+          </div>
+        </form>
+      )}
+      {saved && <p role="status">{ar ? 'تم حفظ المسودة.' : 'Draft saved.'}</p>}
+      {link && (
+        <div className="mt-3">
+          <a href={`/preview/${encodeURIComponent(link.token)}`} target="_blank" rel="noopener noreferrer" className="underline">
+            {ar ? 'فتح المعاينة قبل الدفع' : 'Open preview before payment'}
+          </a>
+          <p>{ar ? 'ينتهي الرابط في' : 'Link expires'} {new Date(link.expiresAt).toLocaleString(lang)}</p>
+        </div>
+      )}
+    </section>
+  );
+}
