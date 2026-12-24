@@ -3,15 +3,23 @@ import { EventStatus, type Prisma, UserRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { lockPlanEvent } from '../billing/plan-policy';
 import { MediaService } from '../media/media.service';
+import { storedInvitationDesign } from './invitation-design.config';
 
 const coverFields = {
+  status: true,
   cover_draft_url: true, cover_published_url: true, cover_revision: true, cover_published_revision: true,
+  template: { select: { coverAsset: { select: { url: true } } } },
+  invitationDesign: { select: { draftConfig: true, publishedConfig: true } },
 } satisfies Prisma.EventSelect;
 
 function coverState(event: Prisma.EventGetPayload<{ select: typeof coverFields }>) {
+  const draft = storedInvitationDesign(event.invitationDesign?.draftConfig);
+  const published = storedInvitationDesign(event.invitationDesign?.publishedConfig);
+  const draftDefault = draft ? draft.templateCoverImageUrl ?? null : event.template?.coverAsset?.url ?? null;
   return {
-    revision: event.cover_revision, draftUrl: event.cover_draft_url,
-    publishedRevision: event.cover_published_revision, publishedUrl: event.cover_published_url,
+    revision: event.cover_revision, draftUrl: event.cover_draft_url ?? draftDefault,
+    publishedRevision: event.cover_published_revision,
+    publishedUrl: event.status === EventStatus.DRAFT ? null : event.cover_published_url ?? published?.templateCoverImageUrl ?? null,
   };
 }
 
@@ -60,7 +68,7 @@ export class InvitationCoverService {
 
   private async load(db: Prisma.TransactionClient, eventId: string, userId: string, role: UserRole) {
     const event = await db.event.findUnique({
-      where: { id: eventId }, select: { ...coverFields, status: true, expires_at: true, host_id: true },
+      where: { id: eventId }, select: { ...coverFields, expires_at: true, host_id: true },
     });
     if (!event) throw new NotFoundException('Event not found');
     if (event.host_id !== userId && role !== UserRole.ADMIN && role !== UserRole.SUPER_ADMIN) {

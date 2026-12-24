@@ -43,7 +43,7 @@ export class RsvpService {
    * Fetches public invitation details by secret token for rendering the invitation page.
    */
   async getInvitationByToken(token: string) {
-    const guest = await this.prisma.guest.findUnique({
+    const guest = await this.prisma.$transaction(tx => tx.guest.findUnique({
       where: { invitation_token: token },
       include: {
         table: { select: { name: true } },
@@ -65,7 +65,7 @@ export class RsvpService {
           },
         },
       },
-    });
+    }), { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 
     if (!guest) {
       throw new NotFoundException('Invitation not found or invalid token');
@@ -102,13 +102,15 @@ export class RsvpService {
         locationName: event.location_name,
         locationCoordinates: event.location_coordinates,
         locationUrl: event.location_url,
-        musicUrl: event.music_url,
+        musicUrl: event.music_url ?? (event.music_published_revision ? null : design?.templateMusicUrl ?? null),
         customConfig: event.custom_config,
-        coverImageUrl: event.cover_published_url ?? null,
+        coverImageUrl: event.cover_published_url ?? design?.templateCoverImageUrl ?? null,
         design,
         template: {
-          slug: event.template.slug,
-          category: event.template.category,
+          slug: design?.templateSlug ?? event.template.slug,
+          category: design?.templateCategory ?? event.template.category,
+          previewImageUrl: design?.templatePreviewImageUrl === undefined
+            ? event.template.preview_image_url ?? null : design.templatePreviewImageUrl,
           config: design?.templateConfig ?? event.template.default_config,
         },
         gallery: !design || design.sections.includes('GALLERY') ? publishedGallery(event.gallery_published) : [],

@@ -8,7 +8,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { InvitationPreviewDto, InvitationPreviewLinkDto } from './dto/invitation-preview.dto';
 import { InvitationPreviewsService } from './invitation-previews.service';
 import type { FastifyRequest } from 'fastify';
-import { audioPlaybackUrl } from './bundled-audio';
+import { invitationMediaUrls } from './template-catalog';
 
 function ApiPreviewResult(status: number, model: typeof InvitationPreviewDto | typeof InvitationPreviewLinkDto) {
   return applyDecorators(
@@ -85,6 +85,6 @@ export class PublicInvitationPreviewController {
   @ApiResponse({ status: 404, description: 'The link is invalid, expired, replaced, or revoked, or the event is no longer an unpaid draft.' })
   async open(@Param('token') token: string, @Req() request: FastifyRequest) {
     const preview = await this.previews.open(token);
-    return { ...preview, event: { ...preview.event, musicUrl: audioPlaybackUrl(preview.event.musicUrl, request) } };
+    return { ...preview, event: invitationMediaUrls(preview.event, request) };
   }
 }

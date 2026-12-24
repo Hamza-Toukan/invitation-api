@@ -19,10 +19,11 @@ import { SubmitRsvpDto, CreateWishDto } from '../dto';
 import { RsvpAnswerDto, RsvpQuestionDto } from '../dto/rsvp-question.dto';
 import { InvitationDesignSnapshotDto } from '../../events/dto/invitation-design.dto';
 import type { FastifyRequest } from 'fastify';
-import { audioPlaybackUrl } from '../../events/bundled-audio';
+import { invitationMediaUrls } from '../../events/template-catalog';
+import { PreviewTemplateDto } from '../../events/dto/invitation-preview.dto';
 
 @ApiTags('Public Invitations')
-@ApiExtraModels(RsvpQuestionDto, RsvpAnswerDto, InvitationDesignSnapshotDto)
+@ApiExtraModels(RsvpQuestionDto, RsvpAnswerDto, InvitationDesignSnapshotDto, PreviewTemplateDto)
 @Controller('invitations')
 export class InvitationPublicController {
   constructor(private readonly rsvpService: RsvpService) {}
@@ -59,6 +60,7 @@ export class InvitationPublicController {
                 status: { type: 'string', enum: ['PUBLISHED', 'CANCELLED'] },
                 rsvpOpen: { type: 'boolean' },
                 design: { nullable: true, allOf: [{ $ref: getSchemaPath(InvitationDesignSnapshotDto) }] },
+                template: { $ref: getSchemaPath(PreviewTemplateDto) },
                 coverImageUrl: { type: 'string', format: 'uri', nullable: true, description: 'Published cover image.' },
                 gallery: {
                   type: 'array', description: 'Published gallery images, in display order.',
@@ -85,7 +87,7 @@ export class InvitationPublicController {
   })
   async getInvitation(@Param('token') token: string, @Req() request: FastifyRequest) {
     const invitation = await this.rsvpService.getInvitationByToken(token);
-    return { ...invitation, event: { ...invitation.event, musicUrl: audioPlaybackUrl(invitation.event.musicUrl, request) } };
+    return { ...invitation, event: invitationMediaUrls(invitation.event, request) };
   }
 
   @Post(':token/rsvp')

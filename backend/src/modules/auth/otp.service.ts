@@ -7,6 +7,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import * as crypto from 'node:crypto';
+import { OtpPurpose } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SendOtpResponseDto } from './dto/auth-response.dto';
 
@@ -20,7 +21,7 @@ export class OtpService {
    * Generates, hashes, stores, and dispatches a 6-digit OTP code to the provided phone number.
    * Includes rate-limiting / cooldown checks to prevent SMS spam.
    */
-  async sendOtp(phoneNumber: string): Promise<SendOtpResponseDto> {
+  async sendOtp(phoneNumber: string, purpose: OtpPurpose): Promise<SendOtpResponseDto> {
     const deliveryUrl = process.env.OTP_DELIVERY_URL;
     if (deliveryUrl && process.env.NODE_ENV === 'production' && !deliveryUrl.startsWith('https://')) {
       throw new ServiceUnavailableException('OTP delivery URL must use HTTPS');
@@ -73,6 +74,7 @@ export class OtpService {
       data: {
         phone_number: phoneNumber,
         code_hash: codeHash,
+        purpose,
         expires_at: expiresAt,
         attempts: 0,
         is_verified: false,
@@ -110,18 +112,17 @@ export class OtpService {
   /**
    * Verifies the provided 6-digit OTP code against the latest unverified active OTP in database.
    */
-  async verifyOtp(phoneNumber: string, code: string): Promise<boolean> {
+  async verifyOtp(phoneNumber: string, code: string, purpose: OtpPurpose): Promise<boolean> {
     const record = await this.prisma.otpVerification.findFirst({
       where: {
         phone_number: phoneNumber,
-        is_verified: false,
       },
       orderBy: { createdAt: 'desc' },
     });
 
-    if (!record) {
+    if (!record || record.is_verified || record.purpose !== purpose) {
       throw new BadRequestException(
-        'No active verification code found for this phone number. Please request a new code.',
+        'No active verification code for this action. Please request a new code.',
       );
     }
 
@@ -137,14 +138,24 @@ export class OtpService {
       );
     }
 
+    const activeRecord = {
+      id: record.id,
+      is_verified: false,
+      attempts: { lt: 5 },
+      expires_at: { gt: new Date() },
+    };
     const expectedHash = this.hashCode(code);
     const isMatch = this.safeCompare(record.code_hash, expectedHash);
 
     if (!isMatch) {
-      const updatedRecord = await this.prisma.otpVerification.update({
-        where: { id: record.id },
+      const [updatedRecord] = await this.prisma.otpVerification.updateManyAndReturn({
+        where: activeRecord,
         data: { attempts: { increment: 1 } },
+        select: { attempts: true },
       });
+      if (!updatedRecord) {
+        throw new BadRequestException('Verification code is no longer active. Please request a new code.');
+      }
 
       const remainingAttempts = Math.max(0, 5 - updatedRecord.attempts);
       throw new BadRequestException(
@@ -152,11 +163,13 @@ export class OtpService {
       );
     }
 
-    // Mark as verified
-    await this.prisma.otpVerification.update({
-      where: { id: record.id },
+    const { count } = await this.prisma.otpVerification.updateMany({
+      where: activeRecord,
       data: { is_verified: true },
     });
+    if (count === 0) {
+      throw new BadRequestException('Verification code is no longer active. Please request a new code.');
+    }
 
     return true;
   }

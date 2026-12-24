@@ -1,3 +1,4 @@
+import { OtpPurpose } from '@prisma/client';
 import { BadRequestException, HttpException, HttpStatus } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 import { OtpService } from './otp.service';
@@ -9,7 +10,8 @@ describe('OtpService', () => {
     otpVerification: {
       findFirst: jest.Mock;
       create: jest.Mock;
-      update: jest.Mock;
+      updateMany: jest.Mock;
+      updateManyAndReturn: jest.Mock;
       delete: jest.Mock;
     };
   };
@@ -27,7 +29,8 @@ describe('OtpService', () => {
       otpVerification: {
         findFirst: jest.fn(),
         create: jest.fn(),
-        update: jest.fn(),
+        updateMany: jest.fn(),
+        updateManyAndReturn: jest.fn(),
         delete: jest.fn(),
       },
     };
@@ -42,7 +45,7 @@ describe('OtpService', () => {
       const previousUrl = process.env.OTP_DELIVERY_URL;
       delete process.env.OTP_DELIVERY_URL;
       try {
-        await expect(service.sendOtp(testPhone)).rejects.toThrow('OTP delivery provider is not configured');
+        await expect(service.sendOtp(testPhone, OtpPurpose.SIGNUP)).rejects.toThrow('OTP delivery provider is not configured');
         expect(mockPrismaService.otpVerification.create).not.toHaveBeenCalled();
       } finally {
         process.env.OTP_DEV_LOG_CODE = 'true';
@@ -58,7 +61,7 @@ describe('OtpService', () => {
       mockPrismaService.otpVerification.delete.mockResolvedValue({ id: 'otp-failed' });
       const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: false, status: 503 } as Response);
       try {
-        await expect(service.sendOtp(testPhone)).rejects.toThrow('OTP delivery failed');
+        await expect(service.sendOtp(testPhone, OtpPurpose.SIGNUP)).rejects.toThrow('OTP delivery failed');
         expect(mockPrismaService.otpVerification.delete).toHaveBeenCalledWith({ where: { id: 'otp-failed' } });
       } finally {
         fetchSpy.mockRestore();
@@ -76,13 +79,14 @@ describe('OtpService', () => {
         expires_at: new Date(Date.now() + 300000),
       });
 
-      const result = await service.sendOtp(testPhone);
+      const result = await service.sendOtp(testPhone, OtpPurpose.SIGNUP);
 
       expect(result.success).toBe(true);
       expect(result.expiresInSeconds).toBe(300);
       expect(mockPrismaService.otpVerification.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           phone_number: testPhone,
+          purpose: OtpPurpose.SIGNUP,
           code_hash: expect.any(String),
           expires_at: expect.any(Date),
           attempts: 0,
@@ -100,10 +104,10 @@ describe('OtpService', () => {
         is_verified: false,
       });
 
-      await expect(service.sendOtp(testPhone)).rejects.toThrow(HttpException);
+      await expect(service.sendOtp(testPhone, OtpPurpose.SIGNUP)).rejects.toThrow(HttpException);
 
       try {
-        await service.sendOtp(testPhone);
+        await service.sendOtp(testPhone, OtpPurpose.SIGNUP);
       } catch (err: any) {
         expect(err.getStatus()).toBe(HttpStatus.TOO_MANY_REQUESTS);
       }
@@ -121,7 +125,7 @@ describe('OtpService', () => {
         id: 'new-otp-id',
       });
 
-      const result = await service.sendOtp(testPhone);
+      const result = await service.sendOtp(testPhone, OtpPurpose.SIGNUP);
       expect(result.success).toBe(true);
       expect(mockPrismaService.otpVerification.create).toHaveBeenCalled();
     });
@@ -135,10 +139,25 @@ describe('OtpService', () => {
       .update(validCode)
       .digest('hex');
 
+    it('rejects a signup code on the login endpoint without consuming it', async () => {
+      mockPrismaService.otpVerification.findFirst.mockResolvedValue({
+        id: 'signup-otp-id',
+        purpose: OtpPurpose.SIGNUP,
+        code_hash: validHash,
+        expires_at: new Date(Date.now() + 100000),
+        attempts: 0,
+      });
+
+      await expect(service.verifyOtp(testPhone, validCode, OtpPurpose.LOGIN))
+        .rejects.toThrow('No active verification code for this action');
+      expect(mockPrismaService.otpVerification.updateMany).not.toHaveBeenCalled();
+      expect(mockPrismaService.otpVerification.updateManyAndReturn).not.toHaveBeenCalled();
+    });
+
     it('should throw BadRequestException if no unverified OTP record exists', async () => {
       mockPrismaService.otpVerification.findFirst.mockResolvedValue(null);
 
-      await expect(service.verifyOtp(testPhone, '123456')).rejects.toThrow(
+      await expect(service.verifyOtp(testPhone, '123456', OtpPurpose.LOGIN)).rejects.toThrow(
         BadRequestException,
       );
     });
@@ -148,11 +167,12 @@ describe('OtpService', () => {
         id: 'expired-otp-id',
         phone_number: testPhone,
         code_hash: validHash,
+        purpose: OtpPurpose.LOGIN,
         expires_at: new Date(Date.now() - 10000), // expired 10s ago
         attempts: 0,
       });
 
-      await expect(service.verifyOtp(testPhone, validCode)).rejects.toThrow(
+      await expect(service.verifyOtp(testPhone, validCode, OtpPurpose.LOGIN)).rejects.toThrow(
         BadRequestException,
       );
     });
@@ -162,11 +182,12 @@ describe('OtpService', () => {
         id: 'max-attempts-otp-id',
         phone_number: testPhone,
         code_hash: validHash,
+        purpose: OtpPurpose.LOGIN,
         expires_at: new Date(Date.now() + 100000),
         attempts: 5,
       });
 
-      await expect(service.verifyOtp(testPhone, validCode)).rejects.toThrow(
+      await expect(service.verifyOtp(testPhone, validCode, OtpPurpose.LOGIN)).rejects.toThrow(
         BadRequestException,
       );
     });
@@ -176,19 +197,21 @@ describe('OtpService', () => {
         id: 'otp-id-fail',
         phone_number: testPhone,
         code_hash: validHash,
+        purpose: OtpPurpose.LOGIN,
         expires_at: new Date(Date.now() + 100000),
         attempts: 1,
       });
-      mockPrismaService.otpVerification.update.mockResolvedValue({
+      mockPrismaService.otpVerification.updateManyAndReturn.mockResolvedValue([{
         attempts: 2,
-      });
+      }]);
 
-      await expect(service.verifyOtp(testPhone, '000000')).rejects.toThrow(
-        BadRequestException,
+      await expect(service.verifyOtp(testPhone, '000000', OtpPurpose.LOGIN)).rejects.toThrow(
+        'Invalid verification code. 3 attempts remaining.',
       );
-      expect(mockPrismaService.otpVerification.update).toHaveBeenCalledWith({
-        where: { id: 'otp-id-fail' },
+      expect(mockPrismaService.otpVerification.updateManyAndReturn).toHaveBeenCalledWith({
+        where: expect.objectContaining({ id: 'otp-id-fail', is_verified: false }),
         data: { attempts: { increment: 1 } },
+        select: { attempts: true },
       });
     });
 
@@ -197,21 +220,23 @@ describe('OtpService', () => {
         id: 'valid-otp-id',
         phone_number: testPhone,
         code_hash: validHash,
+        purpose: OtpPurpose.LOGIN,
         expires_at: new Date(Date.now() + 100000),
         attempts: 0,
       });
-      mockPrismaService.otpVerification.update.mockResolvedValue({
-        id: 'valid-otp-id',
-        is_verified: true,
-      });
+      mockPrismaService.otpVerification.updateMany.mockResolvedValue({ count: 1 });
 
-      const isVerified = await service.verifyOtp(testPhone, validCode);
+      const isVerified = await service.verifyOtp(testPhone, validCode, OtpPurpose.LOGIN);
 
       expect(isVerified).toBe(true);
-      expect(mockPrismaService.otpVerification.update).toHaveBeenCalledWith({
-        where: { id: 'valid-otp-id' },
+      expect(mockPrismaService.otpVerification.updateMany).toHaveBeenCalledWith({
+        where: expect.objectContaining({ id: 'valid-otp-id', is_verified: false }),
         data: { is_verified: true },
       });
+
+      mockPrismaService.otpVerification.updateMany.mockResolvedValue({ count: 0 });
+      await expect(service.verifyOtp(testPhone, validCode, OtpPurpose.LOGIN))
+        .rejects.toThrow('Verification code is no longer active');
     });
   });
 });

@@ -1,6 +1,6 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { UserRole } from '@prisma/client';
+import { OtpPurpose, UserRole } from '@prisma/client';
 import { AuthService } from './auth.service';
 import { OtpService } from './otp.service';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -11,6 +11,7 @@ describe('AuthService', () => {
     user: {
       findUnique: jest.Mock;
       create: jest.Mock;
+      update: jest.Mock;
     };
   };
   let mockOtpService: {
@@ -47,22 +48,49 @@ describe('AuthService', () => {
     );
   });
 
-  describe('sendOtp', () => {
+  describe('requesting a code', () => {
     it('should normalize Jordanian phone number and delegate to OtpService', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue({ id: 'existing-user' });
       mockOtpService.sendOtp.mockResolvedValue({
         success: true,
         message: 'OTP sent successfully',
         expiresInSeconds: 300,
       });
 
-      const result = await authService.sendOtp({ phoneNumber: rawPhone });
+      const result = await authService.sendLoginOtp({ phoneNumber: rawPhone });
 
-      expect(mockOtpService.sendOtp).toHaveBeenCalledWith(normalizedPhone);
+      expect(mockOtpService.sendOtp).toHaveBeenCalledWith(normalizedPhone, OtpPurpose.LOGIN);
       expect(result.success).toBe(true);
+    });
+
+    it('should request a signup code for a new number', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue(null);
+      await authService.sendSignupOtp({ phoneNumber: rawPhone });
+      expect(mockOtpService.sendOtp).toHaveBeenCalledWith(normalizedPhone, OtpPurpose.SIGNUP);
+    });
+
+    it('should reject login for a new number before sending or consuming a code', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue(null);
+      await expect(authService.sendLoginOtp({ phoneNumber: rawPhone })).rejects.toThrow(NotFoundException);
+      await expect(authService.verifyLoginOtp({ phoneNumber: rawPhone, code: '123456' }))
+        .rejects.toThrow(NotFoundException);
+      expect(mockOtpService.sendOtp).not.toHaveBeenCalled();
+      expect(mockOtpService.verifyOtp).not.toHaveBeenCalled();
+      expect(mockPrismaService.user.create).not.toHaveBeenCalled();
+    });
+
+    it('should reject signup for a registered number before sending or consuming a code', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue({ id: 'existing-user' });
+      await expect(authService.sendSignupOtp({ phoneNumber: rawPhone })).rejects.toThrow(ConflictException);
+      await expect(authService.verifySignupOtp({ phoneNumber: rawPhone, code: '123456' }))
+        .rejects.toThrow(ConflictException);
+      expect(mockOtpService.sendOtp).not.toHaveBeenCalled();
+      expect(mockOtpService.verifyOtp).not.toHaveBeenCalled();
+      expect(mockPrismaService.user.create).not.toHaveBeenCalled();
     });
   });
 
-  describe('verifyOtp', () => {
+  describe('verifying a code', () => {
     const code = '123456';
 
     it('should create a new User with HOST role if user does not exist, and issue tokens', async () => {
@@ -76,55 +104,22 @@ describe('AuthService', () => {
         role: UserRole.HOST,
       });
 
-      const response = await authService.verifyOtp({
+      const response = await authService.verifySignupOtp({
         phoneNumber: rawPhone,
         code,
       });
 
-      expect(mockOtpService.verifyOtp).toHaveBeenCalledWith(normalizedPhone, code);
+      expect(mockOtpService.verifyOtp).toHaveBeenCalledWith(normalizedPhone, code, OtpPurpose.SIGNUP);
       expect(mockPrismaService.user.create).toHaveBeenCalledWith({
         data: {
           phone_number: normalizedPhone,
           role: UserRole.HOST,
-          name: null,
-          email: null,
         },
       });
       expect(response.accessToken).toBe('mock_token_for_new-user-uuid');
       expect(response.refreshToken).toBe('mock_token_for_new-user-uuid');
       expect(response.user.role).toBe(UserRole.HOST);
       expect(response.user.phoneNumber).toBe(normalizedPhone);
-    });
-
-    it('should create a new User with ADMIN role if phone matches designated admin number', async () => {
-      const adminRawPhone = '0799999999';
-      const adminNormalizedPhone = '+962799999999';
-
-      mockOtpService.verifyOtp.mockResolvedValue(true);
-      mockPrismaService.user.findUnique.mockResolvedValue(null);
-      mockPrismaService.user.create.mockResolvedValue({
-        id: 'admin-user-uuid',
-        phone_number: adminNormalizedPhone,
-        email: 'admin@aura-invite.com',
-        name: 'System Administrator',
-        role: UserRole.ADMIN,
-      });
-
-      const response = await authService.verifyOtp({
-        phoneNumber: adminRawPhone,
-        code,
-      });
-
-      expect(mockOtpService.verifyOtp).toHaveBeenCalledWith(adminNormalizedPhone, code);
-      expect(mockPrismaService.user.create).toHaveBeenCalledWith({
-        data: {
-          phone_number: adminNormalizedPhone,
-          role: UserRole.ADMIN,
-          name: 'System Administrator',
-          email: 'admin@aura-invite.com',
-        },
-      });
-      expect(response.user.role).toBe(UserRole.ADMIN);
     });
 
     it('should upgrade existing user with HOST role to ADMIN if logging in with admin phone', async () => {
@@ -147,10 +142,16 @@ describe('AuthService', () => {
         role: UserRole.ADMIN,
       });
 
-      const response = await authService.verifyOtp({
-        phoneNumber: adminRawPhone,
-        code,
+      const environment = jest.replaceProperty(process, 'env', {
+        ...process.env,
+        ADMIN_PHONE_NUMBERS: adminNormalizedPhone,
       });
+      let response;
+      try {
+        response = await authService.verifyLoginOtp({ phoneNumber: adminRawPhone, code });
+      } finally {
+        environment.restore();
+      }
 
       expect(mockPrismaService.user.update).toHaveBeenCalledWith({
         where: { id: 'existing-admin-uuid' },
@@ -169,12 +170,13 @@ describe('AuthService', () => {
         role: UserRole.HOST,
       });
 
-      const response = await authService.verifyOtp({
+      const response = await authService.verifyLoginOtp({
         phoneNumber: rawPhone,
         code,
       });
 
       expect(mockPrismaService.user.create).not.toHaveBeenCalled();
+      expect(mockOtpService.verifyOtp).toHaveBeenCalledWith(normalizedPhone, code, OtpPurpose.LOGIN);
       expect(response.user.id).toBe('existing-user-uuid');
       expect(response.user.name).toBe('Existing Host');
     });

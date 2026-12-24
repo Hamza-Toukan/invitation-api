@@ -4,6 +4,6 @@
   "sourceRoot": "src",
   "compilerOptions": {
     "deleteOutDir": true,
-    "assets": ["core/pdf/fonts/**/*", "modules/events/audio/*.wav"]
+    "assets": ["core/pdf/fonts/**/*", "modules/events/audio/*.wav", "modules/events/template-images/*.jpg"]
   }
 }

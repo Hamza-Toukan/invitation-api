@@ -1,6 +1,10 @@
 import {
   Controller,
   Post,
+  Get,
+  Header,
+  Param,
+  StreamableFile,
   Body,
   UseGuards,
   HttpCode,
@@ -17,11 +21,24 @@ import { GeneratePresignedUrlDto, PresignedUrlResponseDto } from './dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentLanguage } from '../../common/i18n/current-language.decorator';
 import type { SupportedLanguage } from '../../common/i18n/i18n.types';
+import { BypassTransform } from '../../core/interceptors/bypass-transform.decorator';
+import { readLocalTemplateMedia } from './local-template-media';
 
 @ApiTags('Media')
 @Controller('media')
 export class MediaController {
   constructor(private readonly mediaService: MediaService) {}
+
+  @Get('local/template-library/:kind/:filename')
+  @BypassTransform()
+  @Header('Cross-Origin-Resource-Policy', 'cross-origin')
+  @ApiOperation({ summary: 'Open a template media file in local development', description: 'Available on localhost when the development-only template media store is enabled.' })
+  @ApiResponse({ status: 200, description: 'Raw image or MP3 bytes.' })
+  @ApiResponse({ status: 404, description: 'File not found or local media is disabled.' })
+  async getLocalTemplateMedia(@Param('kind') kind: string, @Param('filename') filename: string) {
+    const file = await readLocalTemplateMedia(`template-library/${kind}/${filename}`);
+    return new StreamableFile(file.bytes, { type: file.contentType });
+  }
 
   @Post('presigned-url')
   @HttpCode(HttpStatus.OK)

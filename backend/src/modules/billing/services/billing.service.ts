@@ -19,6 +19,8 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { readDraftGallery } from '../../events/invitation-gallery.snapshot';
+import { designDefaults } from '../../events/invitation-design.config';
+import { templateMediaFields } from '../../events/template-catalog';
 import { CacheService } from '../../../core/cache/cache.service';
 import { activeOrderQuery, assertEventFitsPlan, BASIC_PLAN_SLUG, GALLERY_IMAGE_LIMIT, lockPlanEvent, readEventPlan, VIP_PLAN_SLUG } from '../plan-policy';
 import {
@@ -514,6 +516,7 @@ export class BillingService {
       });
       if (!claimedEvent) throw new BadRequestException('Event is no longer a draft');
 
+      const gallery = await readDraftGallery(tx, order.event_id);
       const design = await tx.invitationDesign.findUnique({ where: { eventId: order.event_id } });
       if (design) {
         await tx.invitationDesign.update({
@@ -522,6 +525,15 @@ export class BillingService {
             publishedRevision: design.revision,
             publishedConfig: design.draftConfig as Prisma.InputJsonValue,
           },
+        });
+      } else {
+        const event = await tx.event.findUniqueOrThrow({
+          where: { id: order.event_id },
+          select: { event_title: true, template: { include: templateMediaFields } },
+        });
+        const defaults = designDefaults(event.template, event.event_title, gallery.length > 0);
+        await tx.invitationDesign.create({
+          data: { eventId: order.event_id, revision: 1, draftConfig: defaults, publishedRevision: 1, publishedConfig: defaults },
         });
       }
 
@@ -535,7 +547,7 @@ export class BillingService {
           expires_at: expiresAt,
           cover_published_url: claimedEvent.cover_draft_url,
           cover_published_revision: claimedEvent.cover_draft_url ? claimedEvent.cover_revision : null,
-          gallery_published: await readDraftGallery(tx, order.event_id),
+          gallery_published: gallery,
           gallery_published_revision: claimedEvent.gallery_revision,
           ...(claimedEvent.music_revision > 0 && {
             music_url: claimedEvent.music_draft_url, music_published_revision: claimedEvent.music_revision,

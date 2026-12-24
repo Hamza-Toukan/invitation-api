@@ -112,6 +112,29 @@ describe('RsvpService', () => {
       expect(result.event.title).toBe('Wedding of Sarah & Zaid');
       expect(result.event.template.slug).toBe('classic-royal-wedding');
     });
+
+    it.each([
+      [null, null, 'https://media.example/default.mp3'],
+      [null, 1, null],
+      ['https://media.example/custom.mp3', 1, 'https://media.example/custom.mp3'],
+    ])('respects the published music choice %s at revision %s', async (musicUrl, revision, expected) => {
+      mockPrisma.guest.findUnique.mockResolvedValue({
+        event: {
+          status: 'PUBLISHED', template: { slug: 'classic-royal-wedding' },
+          music_url: musicUrl, music_published_revision: revision,
+          invitationDesign: {
+            publishedConfig: {
+              sections: ['COVER'],
+              templateMusicUrl: 'https://media.example/default.mp3',
+              templateCoverImageUrl: 'https://media.example/default.jpg',
+            },
+          },
+        },
+      });
+      await expect(service.getInvitationByToken(token)).resolves.toMatchObject({
+        event: { musicUrl: expected, coverImageUrl: 'https://media.example/default.jpg' },
+      });
+    });
   });
 
   describe('submitRsvp', () => {

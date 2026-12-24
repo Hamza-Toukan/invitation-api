@@ -21,16 +21,17 @@ describe('template design profiles', () => {
   });
 
   it.each([
-    ['modern-floral-engagement', 'CAIRO', 'ENGAGEMENT_ANNOUNCEMENT', 'announcementText'],
-    ['golden-excellence-graduation', 'TAJAWAL', 'GRADUATION_ACHIEVEMENT', 'achievementText'],
-  ])('keeps the %s defaults, options and stored design aligned', async (slug, font, section, field) => {
-    const template = { id: eventId, slug, default_config: {} };
+    ['modern-floral-engagement', 'ENGAGEMENT', 'CAIRO', 'ENGAGEMENT_ANNOUNCEMENT', 'announcementText'],
+    ['golden-excellence-graduation', 'GRADUATION', 'TAJAWAL', 'GRADUATION_ACHIEVEMENT', 'achievementText'],
+    ['admin-created-engagement', 'ENGAGEMENT', 'CAIRO', 'ENGAGEMENT_ANNOUNCEMENT', 'announcementText'],
+  ])('keeps the %s defaults, options and stored design aligned', async (slug, category, font, section, field) => {
+    const template = { id: eventId, slug, category, default_config: { primaryColor: '#123456' }, preview_image_url: null };
     prisma.template.findFirst.mockResolvedValue(template);
     prisma.event.findUnique.mockResolvedValue({
       id: eventId, host_id: hostId, status: EventStatus.DRAFT, event_title: 'Test', template, gallery: [],
     });
     const options = await service.options(slug);
-    expect(options.defaults).toMatchObject({ templateSlug: slug, font, [field]: expect.any(String) });
+    expect(options.defaults).toMatchObject({ templateSlug: slug, templateCategory: category, primaryColor: '#123456', font, [field]: expect.any(String) });
     expect(options.defaults.sections).toContain(section);
     expect(options.textLimits).toHaveProperty(field, 400);
     const saved = await service.save(eventId, hostId, UserRole.HOST, { expectedRevision: 0, [field]: 'Custom text' });
@@ -40,6 +41,22 @@ describe('template design profiles', () => {
     }));
   });
 
+  it('uses configured wedding typography and copy while falling back for invalid values', async () => {
+    prisma.template.findFirst.mockResolvedValue({
+      id: eventId, slug: 'amalfi-rose', category: 'WEDDING', preview_image_url: null,
+      default_config: { font: 'TAJAWAL', welcomeMessage: '  أهلاً بكم  ', closingText: 'س'.repeat(201) },
+    });
+    expect((await service.options('amalfi-rose')).defaults).toMatchObject({
+      font: 'TAJAWAL', welcomeMessage: 'أهلاً بكم', closingText: '',
+    });
+
+    prisma.template.findFirst.mockResolvedValue({
+      id: eventId, slug: 'modern-floral-engagement', category: 'ENGAGEMENT', preview_image_url: null,
+      default_config: { font: 'TAJAWAL' },
+    });
+    expect((await service.options('modern-floral-engagement')).defaults.font).toBe('CAIRO');
+  });
+
   it.each([
     { font: 'TAJAWAL' },
     { sections: ['COVER', 'GRADUATION_ACHIEVEMENT'] },
@@ -47,7 +64,8 @@ describe('template design profiles', () => {
   ] as const)('rejects options outside the engagement template: %j', async options => {
     prisma.event.findUnique.mockResolvedValue({
       id: eventId, host_id: hostId, status: EventStatus.DRAFT, event_title: 'Test',
-      template: { slug: 'modern-floral-engagement', default_config: {} },
+      template: { slug: 'modern-floral-engagement', category: 'ENGAGEMENT', default_config: {}, preview_image_url: null },
+      gallery: [],
     });
     await expect(service.save(eventId, hostId, UserRole.HOST, {
       expectedRevision: 0, ...options, ...('sections' in options && { sections: [...options.sections] }),

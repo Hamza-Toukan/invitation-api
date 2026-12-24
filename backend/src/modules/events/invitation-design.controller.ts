@@ -5,9 +5,9 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import type { JwtPayload } from '../auth/interfaces/jwt-payload.interface';
 import { InvitationDesignOptionsDto, InvitationDesignStateDto, PublishInvitationDesignDto, SaveInvitationDesignDto } from './dto/invitation-design.dto';
-import { InvitationDesignPreviewDto } from './dto/invitation-preview.dto';
+import { FullInvitationPreviewDto, InvitationDesignPreviewDto, PublishedFullInvitationDto, PublishFullInvitationDto } from './dto/invitation-preview.dto';
 import { InvitationDesignService } from './invitation-design.service';
-import { audioPlaybackUrl } from './bundled-audio';
+import { invitationMediaUrls } from './template-catalog';
 
 function ApiDesignResult(model: Type<unknown>) {
   return applyDecorators(ApiExtraModels(model), ApiResponse({
@@ -33,10 +33,9 @@ export class TemplateDesignOptionsController {
   @Get(':slugOrId/design-options')
   @ApiOperation({
     summary: 'Read invitation template editor options',
-    description: 'Returns per-template design defaults, editable text fields and lengths, colors, fonts and ordered section choices. Supports classic-royal-wedding, modern-floral-engagement and golden-excellence-graduation. GALLERY requires PHOTO_GALLERY at publication.',
+    description: 'Returns the active template’s default text, palette and font plus its category-specific editor choices and ordered sections. GALLERY requires PHOTO_GALLERY at publication.',
   })
   @ApiDesignResult(InvitationDesignOptionsDto)
-  @ApiResponse({ status: 400, description: 'Template is outside the editor scope (DESIGN_TEMPLATE_UNSUPPORTED).' })
   @ApiResponse({ status: 404, description: 'Active template not found.' })
   options(@Param('slugOrId') slugOrId: string) {
     return this.design.options(slugOrId);
@@ -46,7 +45,7 @@ export class TemplateDesignOptionsController {
 @ApiTags('Invitation Design')
 @ApiBearerAuth('JWT-auth')
 @ApiParam({ name: 'eventId', format: 'uuid' })
-@ApiResponse({ status: 400, description: 'Invalid request or the event template is unsupported (DESIGN_TEMPLATE_UNSUPPORTED).' })
+@ApiResponse({ status: 400, description: 'Invalid request.' })
 @ApiResponse({ status: 401, description: 'Missing or invalid Bearer token.' })
 @ApiResponse({ status: 403, description: 'Event management access or the required plan feature is missing (PLAN_FEATURE_REQUIRED).' })
 @ApiResponse({ status: 404, description: 'Event not found.' })
@@ -69,7 +68,7 @@ export class InvitationDesignController {
     description: 'Send expectedRevision and the fields to change. Use the template design options for allowed text fields, fonts and sections. The sections array replaces the display order and must include COVER. This saves a draft for preview or checkout. Published invitations keep their current design until it is applied.',
   })
   @ApiDesignResult(InvitationDesignStateDto)
-  @ApiResponse({ status: 400, description: 'Invalid input, unsupported template (DESIGN_TEMPLATE_UNSUPPORTED), or an option unavailable for this template (DESIGN_OPTION_UNSUPPORTED).' })
+  @ApiResponse({ status: 400, description: 'Invalid input or an option unavailable for this template (DESIGN_OPTION_UNSUPPORTED).' })
   @ApiResponse({ status: 409, description: 'The revision changed (DESIGN_REVISION_CONFLICT) or the event is closed for edits.' })
   save(@Param('eventId', ParseUUIDPipe) eventId: string, @CurrentUser() user: JwtPayload, @Body() dto: SaveInvitationDesignDto) {
     return this.design.save(eventId, user.sub, user.role, dto);
@@ -84,7 +83,32 @@ export class InvitationDesignController {
   @ApiDesignResult(InvitationDesignPreviewDto)
   async preview(@Param('eventId', ParseUUIDPipe) eventId: string, @CurrentUser() user: JwtPayload, @Req() request: FastifyRequest) {
     const preview = await this.design.preview(eventId, user.sub, user.role);
-    return { ...preview, event: { ...preview.event, musicUrl: audioPlaybackUrl(preview.event.musicUrl, request) } };
+    return { ...preview, event: invitationMediaUrls(preview.event, request) };
+  }
+
+  @Get('full-preview')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Preview the complete invitation before publishing',
+    description: 'Returns the same invitation layout data available to guests, using the saved draft text, colors, cover, music and ordered gallery. Available to the host or administrator. Returns a previewVersion for publish-all and includes no guest data.',
+  })
+  @ApiDesignResult(FullInvitationPreviewDto)
+  async fullPreview(@Param('eventId', ParseUUIDPipe) eventId: string, @CurrentUser() user: JwtPayload, @Req() request: FastifyRequest) {
+    const preview = await this.design.fullPreview(eventId, user.sub, user.role);
+    return { ...preview, event: invitationMediaUrls(preview.event, request) };
+  }
+
+  @Post('publish-all')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Publish the reviewed invitation in one operation',
+    description: 'Send previewVersion from full-preview. Applies the saved text, colors, cover, music and ordered gallery atomically on the existing guest links. Requires an active published event. First publication still happens through checkout approval.',
+  })
+  @ApiDesignResult(PublishedFullInvitationDto)
+  @ApiResponse({ status: 400, description: 'Invalid payload or the gallery exceeds the plan limit (PLAN_GALLERY_LIMIT_EXCEEDED).' })
+  @ApiResponse({ status: 409, description: 'The preview changed (INVITATION_PREVIEW_CONFLICT) or the invitation is not active and published.' })
+  publishAll(@Param('eventId', ParseUUIDPipe) eventId: string, @CurrentUser() user: JwtPayload, @Body() dto: PublishFullInvitationDto) {
+    return this.design.publishAll(eventId, user.sub, user.role, dto.previewVersion);
   }
 
   @Post('publish')

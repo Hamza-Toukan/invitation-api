@@ -19,6 +19,11 @@ enum UserRole {
   SUPER_ADMIN
 }
 
+enum OtpPurpose {
+  LOGIN
+  SIGNUP
+}
+
 enum DiscountType {
   PERCENTAGE
   FIXED_AMOUNT
@@ -28,6 +33,12 @@ enum TemplateCategory {
   WEDDING
   ENGAGEMENT
   GRADUATION
+}
+
+enum TemplateMediaKind {
+  TEMPLATE_IMAGE
+  COVER_IMAGE
+  MUSIC
 }
 
 enum EventStatus {
@@ -88,13 +99,14 @@ model User {
 
 /// Phone-based OTP codes for passwordless authentication & verification
 model OtpVerification {
-  id           String   @id @default(uuid()) @db.Uuid
+  id           String     @id @default(uuid()) @db.Uuid
   phone_number String
   code_hash    String
-  attempts     Int      @default(0)
+  purpose      OtpPurpose @default(LOGIN)
+  attempts     Int        @default(0)
   expires_at   DateTime
-  is_verified  Boolean  @default(false)
-  createdAt    DateTime @default(now()) @map("created_at")
+  is_verified  Boolean    @default(false)
+  createdAt    DateTime   @default(now()) @map("created_at")
 
   @@index([phone_number])
   @@index([phone_number, is_verified])
@@ -153,18 +165,45 @@ model Template {
   slug              String           @unique
   category          TemplateCategory
   preview_image_url String?
+  preview_asset_id  String?          @db.Uuid
+  cover_asset_id    String?          @db.Uuid
+  music_asset_id    String?          @db.Uuid
   default_config    Json
   is_active         Boolean          @default(true)
   createdAt         DateTime         @default(now()) @map("created_at")
 
-  events Event[]
+  events       Event[]
+  previewAsset TemplateMediaAsset? @relation("TemplatePreviewAsset", fields: [preview_asset_id], references: [id], onDelete: Restrict)
+  coverAsset   TemplateMediaAsset? @relation("TemplateCoverAsset", fields: [cover_asset_id], references: [id], onDelete: Restrict)
+  musicAsset   TemplateMediaAsset? @relation("TemplateMusicAsset", fields: [music_asset_id], references: [id], onDelete: Restrict)
 
   @@index([slug])
   @@index([category])
   @@index([is_active])
+  @@index([preview_asset_id])
+  @@index([cover_asset_id])
+  @@index([music_asset_id])
   @@map("templates")
 }
 
+model TemplateMediaAsset {
+  id          String            @id @default(uuid()) @db.Uuid
+  kind        TemplateMediaKind
+  label       String
+  mimeType    String            @map("mime_type")
+  sizeBytes   Int               @map("size_bytes")
+  storageKey  String            @unique @map("storage_key")
+  url         String
+  createdAt   DateTime          @default(now()) @map("created_at")
+
+  previewTemplates Template[] @relation("TemplatePreviewAsset")
+  coverTemplates   Template[] @relation("TemplateCoverAsset")
+  musicTemplates   Template[] @relation("TemplateMusicAsset")
+
+  @@index([createdAt, id])
+  @@index([kind, createdAt, id])
+  @@map("template_media_assets")
+}
 /// Background songs, zaffeh tunes, and ambient audio tracks
 model AudioLibrary {
   id               String   @id @default(uuid()) @db.Uuid

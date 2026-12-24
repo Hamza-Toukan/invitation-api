@@ -1,6 +1,6 @@
-import type { Prisma } from '@prisma/client';
+import { TemplateCategory, type Prisma } from '@prisma/client';
+import { templateMediaUrls, type TemplateMedia } from './template-catalog';
 
-export const DESIGN_TEMPLATE_SLUGS = ['classic-royal-wedding', 'modern-floral-engagement', 'golden-excellence-graduation'] as const;
 export const DESIGN_FONTS = ['AMIRI', 'CAIRO', 'TAJAWAL'] as const;
 const COMMON_SECTIONS = ['COVER', 'WELCOME', 'EVENT_DETAILS', 'COUNTDOWN', 'RSVP', 'GALLERY'] as const;
 export const DESIGN_SECTIONS = [...COMMON_SECTIONS, 'ENGAGEMENT_ANNOUNCEMENT', 'GRADUATION_ACHIEVEMENT'] as const;
@@ -9,13 +9,16 @@ export const HEX_COLOR = /^#[a-f\d]{6}$/i;
 export const DESIGN_TEXT_LIMITS = { heading: 120, welcomeMessage: 600, closingText: 200 };
 export const FEATURE_TEXT_LIMIT = 400;
 
-type DesignTemplateSlug = typeof DESIGN_TEMPLATE_SLUGS[number];
 export type DesignFont = typeof DESIGN_FONTS[number];
 export type DesignSection = typeof DESIGN_SECTIONS[number];
 
 export type InvitationDesignSnapshot = {
   schemaVersion: 1;
-  templateSlug: DesignTemplateSlug;
+  templateSlug: string;
+  templateCategory?: TemplateCategory;
+  templatePreviewImageUrl?: string | null;
+  templateCoverImageUrl?: string | null;
+  templateMusicUrl?: string | null;
   templateConfig: Prisma.JsonValue;
   heading: string;
   welcomeMessage: string;
@@ -40,8 +43,8 @@ type DesignProfile = {
   featureText?: { field: 'announcementText' | 'achievementText'; value: string };
 };
 
-const PROFILES: Record<DesignTemplateSlug, DesignProfile> = {
-  'classic-royal-wedding': {
+const PROFILES: Record<TemplateCategory, DesignProfile> = {
+  WEDDING: {
     heading: 'دعوة زفاف',
     welcomeMessage: 'نتشرّف بدعوتكم لمشاركتنا فرحتنا.',
     closingText: '',
@@ -50,7 +53,7 @@ const PROFILES: Record<DesignTemplateSlug, DesignProfile> = {
     sections: COMMON_SECTIONS,
     defaultSections: ['COVER', 'WELCOME', 'EVENT_DETAILS', 'COUNTDOWN', 'RSVP'],
   },
-  'modern-floral-engagement': {
+  ENGAGEMENT: {
     heading: 'دعوة خطوبة',
     welcomeMessage: 'يسعدنا حضوركم ومشاركتنا فرحة الخطوبة.',
     closingText: 'نفرح بوجودكم معنا.',
@@ -60,7 +63,7 @@ const PROFILES: Record<DesignTemplateSlug, DesignProfile> = {
     defaultSections: ['COVER', 'WELCOME', 'ENGAGEMENT_ANNOUNCEMENT', 'EVENT_DETAILS', 'RSVP'],
     featureText: { field: 'announcementText', value: 'بكل محبة نعلن خطوبتنا.' },
   },
-  'golden-excellence-graduation': {
+  GRADUATION: {
     heading: 'دعوة تخرّج',
     welcomeMessage: 'شاركونا الاحتفال بالتخرّج وبداية مرحلة جديدة.',
     closingText: 'بحضوركم تكتمل الفرحة.',
@@ -72,35 +75,59 @@ const PROFILES: Record<DesignTemplateSlug, DesignProfile> = {
   },
 };
 
-export function isDesignTemplateSlug(slug: string): slug is DesignTemplateSlug {
-  return DESIGN_TEMPLATE_SLUGS.some(supported => supported === slug);
-}
-
-export function designProfile(slug: DesignTemplateSlug) {
-  return PROFILES[slug];
+export function designProfile(category: TemplateCategory) {
+  return PROFILES[category];
 }
 
 export function storedInvitationDesign(value: Prisma.JsonValue | undefined): InvitationDesignSnapshot | null {
   return (value as InvitationDesignSnapshot | null | undefined) ?? null;
 }
 
-export function designDefaults(slug: DesignTemplateSlug, templateConfig: Prisma.JsonValue, eventTitle?: string): InvitationDesignSnapshot {
-  const profile = designProfile(slug);
-  const palette = templateConfig && typeof templateConfig === 'object' && !Array.isArray(templateConfig) ? templateConfig : {};
+type DesignTemplate = TemplateMedia & {
+  slug: string;
+  category: TemplateCategory;
+  default_config: Prisma.JsonValue;
+  preview_image_url: string | null;
+};
+
+export function editableDraftDesign(event: {
+  template: DesignTemplate;
+  event_title: string;
+  invitationDesign: { draftConfig: Prisma.JsonValue } | null;
+  gallery: readonly unknown[];
+}) {
+  return storedInvitationDesign(event.invitationDesign?.draftConfig)
+    ?? designDefaults(event.template, event.event_title, event.gallery.length > 0);
+}
+
+export function designDefaults(template: DesignTemplate, eventTitle?: string, showGallery = false): InvitationDesignSnapshot {
+  const profile = designProfile(template.category);
+  const templateConfig = template.default_config;
+  const config = templateConfig && typeof templateConfig === 'object' && !Array.isArray(templateConfig) ? templateConfig : {};
   const paletteColor = (name: string, fallback: string) => {
-    const value = palette[name];
+    const value = config[name];
     return typeof value === 'string' && HEX_COLOR.test(value) ? value : fallback;
   };
+  const defaultText = (name: 'welcomeMessage' | 'closingText') => {
+    const value = config[name];
+    return typeof value === 'string' && value.trim().length <= DESIGN_TEXT_LIMITS[name]
+      ? value.trim()
+      : profile[name];
+  };
+  const font = profile.fonts.find(candidate => candidate === config.font) ?? profile.fonts[0];
+  const media = templateMediaUrls(template);
   return {
-    schemaVersion: 1, templateSlug: slug, templateConfig,
+    schemaVersion: 1, templateSlug: template.slug, templateConfig,
+    templateCategory: template.category, templatePreviewImageUrl: media.previewImageUrl,
+    templateCoverImageUrl: media.defaultCoverUrl, templateMusicUrl: media.defaultMusicUrl,
     heading: eventTitle?.trim().slice(0, DESIGN_TEXT_LIMITS.heading) || profile.heading,
-    welcomeMessage: profile.welcomeMessage,
-    closingText: profile.closingText,
+    welcomeMessage: defaultText('welcomeMessage'),
+    closingText: defaultText('closingText'),
     primaryColor: paletteColor('primaryColor', profile.palette.primaryColor),
     backgroundColor: paletteColor('backgroundColor', profile.palette.backgroundColor),
     textColor: paletteColor('textColor', profile.palette.textColor),
-    font: profile.fonts[0],
-    sections: [...profile.defaultSections],
+    font,
+    sections: showGallery ? [...profile.defaultSections, 'GALLERY'] : [...profile.defaultSections],
     ...(profile.featureText && { [profile.featureText.field]: profile.featureText.value }),
   };
 }

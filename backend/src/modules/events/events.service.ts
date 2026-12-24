@@ -49,7 +49,7 @@ export class EventsService {
       where: { id: dto.templateId },
     });
 
-    if (!template) {
+    if (!template?.is_active) {
       throw new NotFoundException(
         `${this.i18n.t('event.not_found', lang)} (Template not found)`,
       );
@@ -195,11 +195,11 @@ export class EventsService {
 
     this.checkOwnership(existing.host_id, userId, userRole, lang);
 
-    if (dto.templateId) {
+    if (dto.templateId && dto.templateId !== existing.template_id) {
       const templateExists = await this.prisma.template.findUnique({
         where: { id: dto.templateId },
       });
-      if (!templateExists) {
+      if (!templateExists?.is_active) {
         throw new NotFoundException('Template not found');
       }
     }

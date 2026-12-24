@@ -17,6 +17,8 @@ import { I18nService } from '../../common/i18n/i18n.service';
 import { SupportedLanguage } from '../../common/i18n/i18n.types';
 import { coverImageExtension } from './cover-image';
 import { MUSIC_MIME_TYPE, validateMusicFile } from './music-file';
+import { TemplateMediaKind } from '@prisma/client';
+import { discardLocalTemplateMedia, localTemplateMediaEnabled, writeLocalTemplateMedia } from './local-template-media';
 
 @Injectable()
 export class MediaService {
@@ -70,9 +72,30 @@ export class MediaService {
     return this.storeEventMedia(eventId, 'music', body, MUSIC_MIME_TYPE, 'mp3');
   }
 
-  private async storeEventMedia(eventId: string, folder: 'covers' | 'music' | 'gallery', body: Buffer, contentType: string, extension: string) {
+  async uploadTemplateMedia(kind: TemplateMediaKind, body: Buffer, mimeType?: string) {
+    const folder = `template-library/${kind.toLowerCase()}`;
+    let format: { extension: string; contentType: string };
+    if (kind === TemplateMediaKind.MUSIC) {
+      validateMusicFile(body, mimeType);
+      format = { contentType: MUSIC_MIME_TYPE, extension: 'mp3' };
+    } else {
+      format = coverImageExtension(body, mimeType);
+    }
+    if (localTemplateMediaEnabled()) {
+      const key = `${folder}/${crypto.randomUUID()}.${format.extension}`;
+      const url = await writeLocalTemplateMedia(key, body);
+      return { key, url, contentType: format.contentType };
+    }
+    return this.storeMedia(folder, body, format.contentType, format.extension);
+  }
+
+  private storeEventMedia(eventId: string, folder: 'covers' | 'music' | 'gallery', body: Buffer, contentType: string, extension: string) {
+    return this.storeMedia(`events/${eventId}/${folder}`, body, contentType, extension);
+  }
+
+  private async storeMedia(folder: string, body: Buffer, contentType: string, extension: string) {
     if (!this.eventStorageConfigured) throw new ServiceUnavailableException('Invitation media storage is not configured');
-    const key = `events/${eventId}/${folder}/${crypto.randomUUID()}.${extension}`;
+    const key = `${folder}/${crypto.randomUUID()}.${extension}`;
     try {
       await this.s3Client.send(new PutObjectCommand({
         Bucket: this.bucketName, Key: key, Body: body, ContentType: contentType, ContentLength: body.length,
@@ -81,11 +104,15 @@ export class MediaService {
       this.logger.error('Could not store invitation media');
       throw new ServiceUnavailableException('Unable to upload invitation media');
     }
-    return { key, url: `https://${this.publicDomain}/${key}` };
+    return { key, url: `https://${this.publicDomain}/${key}`, contentType };
   }
 
   async discardEventMedia(key: string) {
     try {
+      if (localTemplateMediaEnabled() && key.startsWith('template-library/')) {
+        await discardLocalTemplateMedia(key);
+        return;
+      }
       await this.s3Client.send(new DeleteObjectCommand({ Bucket: this.bucketName, Key: key }));
     } catch {
       this.logger.warn('Could not discard unused invitation media');
