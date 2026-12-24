@@ -106,13 +106,29 @@ export class EventsController {
   @ApiOperation({
     summary: 'Update event invitation details or configuration',
     description:
-      'Updates event title, date, location, music, or custom JSON template settings.',
+      'Updates event title, date, location, legacy music, or custom JSON template settings. After saving a music draft, music changes use the invitation music routes. An actual date or venue change on a published event returns a scheduleChangeId for previewing a WhatsApp notification.',
   })
   @ApiParam({ name: 'id', description: 'Event UUID' })
   @ApiResponse({
     status: 200,
     description: 'Event updated successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        data: {
+          type: 'object',
+          additionalProperties: true,
+          properties: {
+            scheduleChangeId: {
+              type: 'string', format: 'uuid', nullable: true,
+              description: 'ID of the new published schedule change, or null for other edits.',
+            },
+          },
+        },
+      },
+    },
   })
+  @ApiResponse({ status: 409, description: 'A cancelled event cannot be edited.' })
   @ApiResponse({ status: 403, description: 'Forbidden: You do not own this event' })
   @ApiResponse({ status: 404, description: 'Event not found' })
   async updateEvent(
@@ -130,14 +146,15 @@ export class EventsController {
   @ApiOperation({
     summary: 'Add an image to the event photo gallery',
     description:
-      'Appends a photo URL (typically obtained via Cloudflare R2 presigned URL) to the event gallery.',
+      'Appends a photo URL to the gallery draft. Use the gallery editor upload for event-scoped files and publish to apply changes to an active invitation.',
   })
   @ApiParam({ name: 'id', description: 'Event UUID' })
   @ApiResponse({
     status: 201,
     description: 'Image added to gallery successfully',
   })
-  @ApiResponse({ status: 403, description: 'Forbidden: You do not own this event' })
+  @ApiResponse({ status: 400, description: 'Invalid input or the gallery already has 15 images (PLAN_GALLERY_LIMIT_EXCEEDED).' })
+  @ApiResponse({ status: 403, description: 'Event management access or PHOTO_GALLERY is required (PLAN_FEATURE_REQUIRED). Drafts may prepare a gallery.' })
   @ApiResponse({ status: 404, description: 'Event not found' })
   async addGalleryImage(
     @Param('id', ParseUUIDPipe) eventId: string,
@@ -158,7 +175,7 @@ export class EventsController {
   @Delete(':id/gallery/:imageId')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Delete an image from the event photo gallery',
+    summary: 'Delete an image from the draft photo gallery',
   })
   @ApiParam({ name: 'id', description: 'Event UUID' })
   @ApiParam({ name: 'imageId', description: 'Gallery image UUID' })

@@ -4,6 +4,7 @@ import {
   BadRequestException,
   HttpException,
   HttpStatus,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -20,6 +21,13 @@ export class OtpService {
    * Includes rate-limiting / cooldown checks to prevent SMS spam.
    */
   async sendOtp(phoneNumber: string): Promise<SendOtpResponseDto> {
+    const deliveryUrl = process.env.OTP_DELIVERY_URL;
+    if (deliveryUrl && process.env.NODE_ENV === 'production' && !deliveryUrl.startsWith('https://')) {
+      throw new ServiceUnavailableException('OTP delivery URL must use HTTPS');
+    }
+    if (!deliveryUrl && !(process.env.NODE_ENV !== 'production' && process.env.OTP_DEV_LOG_CODE === 'true')) {
+      throw new ServiceUnavailableException('OTP delivery provider is not configured');
+    }
     const cooldownSeconds = Number.parseInt(
       process.env.OTP_COOLDOWN_SECONDS ?? '60',
       10,
@@ -61,7 +69,7 @@ export class OtpService {
     const expiresAt = new Date(Date.now() + expirySeconds * 1000);
 
     // Save in database
-    await this.prisma.otpVerification.create({
+    const record = await this.prisma.otpVerification.create({
       data: {
         phone_number: phoneNumber,
         code_hash: codeHash,
@@ -71,8 +79,26 @@ export class OtpService {
       },
     });
 
-    // Development logging and extensible gateway dispatch interface
-    this.dispatchOtpMessage(phoneNumber, code, expirySeconds);
+    try {
+      if (deliveryUrl) {
+        const response = await fetch(deliveryUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(process.env.OTP_DELIVERY_TOKEN ? { Authorization: `Bearer ${process.env.OTP_DELIVERY_TOKEN}` } : {}),
+          },
+          body: JSON.stringify({ phoneNumber, code, expiresInSeconds: expirySeconds }),
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!response.ok) throw new Error(`OTP delivery returned ${response.status}`);
+      } else {
+        this.logger.warn(`Development OTP for ${phoneNumber}: ${code}`);
+      }
+    } catch (error) {
+      await this.prisma.otpVerification.delete({ where: { id: record.id } });
+      this.logger.error(`OTP delivery failed for ${phoneNumber}`, error);
+      throw new ServiceUnavailableException('OTP delivery failed');
+    }
 
     return {
       success: true,
@@ -155,17 +181,4 @@ export class OtpService {
     return crypto.timingSafeEqual(bufA, bufB);
   }
 
-  /**
-   * Dispatches OTP message via SMS / WhatsApp gateway (mocked with logger for development)
-   */
-  private dispatchOtpMessage(
-    phoneNumber: string,
-    code: string,
-    expiresInSeconds: number,
-  ): void {
-    const minutes = Math.floor(expiresInSeconds / 60);
-    this.logger.log(
-      `📲 [SMS/WhatsApp Gateway] Verification code for ${phoneNumber}: ${code} (Expires in ${minutes} minutes)`,
-    );
-  }
 }

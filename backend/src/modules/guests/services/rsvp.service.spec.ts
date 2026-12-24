@@ -15,6 +15,10 @@ describe('RsvpService', () => {
       create: jest.Mock;
       findMany: jest.Mock;
     };
+    rsvpQuestion: { findMany: jest.Mock };
+    rsvpAnswer: { findMany: jest.Mock };
+    $queryRaw: jest.Mock;
+    $transaction: jest.Mock;
   };
   let mockCacheService: {
     delete: jest.Mock;
@@ -33,6 +37,10 @@ describe('RsvpService', () => {
         create: jest.fn(),
         findMany: jest.fn(),
       },
+      rsvpQuestion: { findMany: jest.fn().mockResolvedValue([]) },
+      rsvpAnswer: { findMany: jest.fn().mockResolvedValue([]) },
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'event-1' }]),
+      $transaction: jest.fn((callback) => callback(mockPrisma)),
     };
 
     mockCacheService = {
@@ -54,6 +62,26 @@ describe('RsvpService', () => {
       );
     });
 
+    it('keeps a cancelled invitation readable after expiry and closes replies', async () => {
+      const cancelledAt = new Date('2027-01-05T12:00:00Z');
+      mockPrisma.guest.findUnique.mockResolvedValue({
+        id: 'guest-1', status: GuestStatus.ACCEPTED,
+        event: {
+          status: 'CANCELLED', expires_at: new Date(0),
+          cancellation: { confirmedAt: cancelledAt, message: 'تم إلغاء المناسبة.' },
+          gallery: [], template: { slug: 'wedding' },
+        },
+      });
+      await expect(service.getInvitationByToken(token)).resolves.toMatchObject({
+        guest: { status: GuestStatus.ACCEPTED },
+        event: { status: 'CANCELLED', rsvpOpen: false, cancellation: { cancelledAt, message: 'تم إلغاء المناسبة.' } },
+      });
+      await expect(service.submitRsvp(token, { status: GuestStatus.DECLINED })).rejects.toMatchObject({
+        response: expect.objectContaining({ error: 'EVENT_CANCELLED' }),
+      });
+      expect(mockPrisma.guest.update).not.toHaveBeenCalled();
+    });
+
     it('should return guest and event invitation details', async () => {
       const mockRecord = {
         id: 'guest-1',
@@ -64,6 +92,7 @@ describe('RsvpService', () => {
         notes: 'Table 5',
         event: {
           id: 'event-1',
+          status: 'PUBLISHED',
           event_title: 'Wedding of Sarah & Zaid',
           event_date: new Date('2026-11-20'),
           location_name: 'Four Seasons Amman',
@@ -86,10 +115,34 @@ describe('RsvpService', () => {
   });
 
   describe('submitRsvp', () => {
+    it('rejects both a new reply and a changed reply after the deadline', async () => {
+      mockPrisma.guest.findUnique.mockResolvedValue({
+        id: 'guest-1', status: GuestStatus.PENDING,
+        event: { status: 'PUBLISHED', expires_at: null, rsvp_reply_deadline: new Date(0) },
+      });
+      await expect(service.submitRsvp(token, { status: GuestStatus.ACCEPTED })).rejects.toThrow('deadline has passed');
+      mockPrisma.guest.findUnique.mockResolvedValue({
+        id: 'guest-1', status: GuestStatus.ACCEPTED,
+        event: { status: 'PUBLISHED', expires_at: null, rsvp_reply_deadline: new Date(0) },
+      });
+      await expect(service.submitRsvp(token, { status: GuestStatus.DECLINED })).rejects.toThrow('deadline has passed');
+      expect(mockPrisma.guest.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects RSVP for an unpublished invitation', async () => {
+      mockPrisma.guest.findUnique.mockResolvedValue({
+        id: 'guest-1', event: { status: 'DRAFT', expires_at: null },
+      });
+      await expect(service.submitRsvp(token, { status: GuestStatus.ACCEPTED }))
+        .rejects.toThrow(NotFoundException);
+      expect(mockPrisma.guest.update).not.toHaveBeenCalled();
+    });
+
     it('should throw BadRequestException if confirmed companions exceed allowed', async () => {
       mockPrisma.guest.findUnique.mockResolvedValue({
         id: 'guest-1',
         companions_allowed: 1,
+        event: { status: 'PUBLISHED', expires_at: null },
       });
 
       await expect(
@@ -106,6 +159,7 @@ describe('RsvpService', () => {
         event_id: 'event-1',
         companions_allowed: 2,
         notes: null,
+        event: { status: 'PUBLISHED', expires_at: null },
       });
 
       mockPrisma.guest.update.mockResolvedValue({
@@ -128,10 +182,20 @@ describe('RsvpService', () => {
   });
 
   describe('submitWish', () => {
+    it('rejects wishes for an expired invitation', async () => {
+      mockPrisma.guest.findUnique.mockResolvedValue({
+        id: 'guest-1', event: { status: 'PUBLISHED', expires_at: new Date('2020-01-01') },
+      });
+      await expect(service.submitWish(token, { authorName: 'Sarah', message: 'Hello' }))
+        .rejects.toThrow(NotFoundException);
+      expect(mockPrisma.guestWish.create).not.toHaveBeenCalled();
+    });
+
     it('should create guest wish in guestbook', async () => {
       mockPrisma.guest.findUnique.mockResolvedValue({
         id: 'guest-1',
         event_id: 'event-1',
+        event: { status: 'PUBLISHED', expires_at: null },
       });
 
       mockPrisma.guestWish.create.mockResolvedValue({

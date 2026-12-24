@@ -37,7 +37,7 @@ export class AdminEventsController {
   @Get()
   @ApiOperation({
     summary: 'List all platform events with pagination and filters',
-    description: 'Retrieves all events across hosts, filterable by status (DRAFT, PUBLISHED, EXPIRED) and searchable by title/host.',
+    description: 'Retrieves all events across hosts, filterable by status (DRAFT, PUBLISHED, EXPIRED, CANCELLED) and searchable by title/host.',
   })
   @ApiResponse({ status: 200, description: 'Paginated events list' })
   async getAllEvents(@Query() query: QueryAdminEventsDto) {
@@ -62,6 +62,8 @@ export class AdminEventsController {
   })
   @ApiParam({ name: 'id', description: 'Event UUID' })
   @ApiResponse({ status: 200, description: 'Event status updated' })
+  @ApiResponse({ status: 400, description: 'Publishing requires an approved order or legacy access.' })
+  @ApiResponse({ status: 409, description: 'A cancelled event cannot be republished or changed through this route.' })
   @ApiResponse({ status: 404, description: 'Event not found' })
   async updateEventStatus(
     @Param('id', ParseUUIDPipe) id: string,

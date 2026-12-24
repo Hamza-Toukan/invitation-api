@@ -4,40 +4,128 @@ import {
   Post,
   Param,
   Body,
+  Header,
+  Req,
 } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
   ApiResponse,
+  ApiExtraModels,
+  getSchemaPath,
 } from '@nestjs/swagger';
-import { Cacheable } from '../../../core/cache/cacheable.decorator';
 import { RsvpService } from '../services/rsvp.service';
 import { SubmitRsvpDto, CreateWishDto } from '../dto';
+import { RsvpAnswerDto, RsvpQuestionDto } from '../dto/rsvp-question.dto';
+import { InvitationDesignSnapshotDto } from '../../events/dto/invitation-design.dto';
+import type { FastifyRequest } from 'fastify';
+import { audioPlaybackUrl } from '../../events/bundled-audio';
 
 @ApiTags('Public Invitations')
+@ApiExtraModels(RsvpQuestionDto, RsvpAnswerDto, InvitationDesignSnapshotDto)
 @Controller('invitations')
 export class InvitationPublicController {
   constructor(private readonly rsvpService: RsvpService) {}
 
   @Get(':token')
-  @Cacheable({ ttlSeconds: 30, keyPrefix: 'invitation:token' })
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     summary: 'Fetch invitation details by secret token',
     description:
-      'Public endpoint used by web visitors to view the interactive invitation, event itinerary, location, and personalized companion allowance.',
+      'Includes the reply cutoff and active RSVP questions. event.design is the published invitation design when available. A cancelled invitation remains readable with rsvpOpen false and the public cancellation message.',
   })
-  @ApiResponse({ status: 200, description: 'Invitation details retrieved' })
-  async getInvitation(@Param('token') token: string) {
-    return this.rsvpService.getInvitationByToken(token);
+  @ApiResponse({
+    status: 200, description: 'Invitation details in the standard response envelope.',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean', example: true },
+        statusCode: { type: 'integer', example: 200 },
+        message: { type: 'string' },
+        timestamp: { type: 'string', format: 'date-time' },
+        data: {
+          type: 'object',
+          properties: {
+            guest: {
+              type: 'object',
+              additionalProperties: true,
+              properties: { rsvpAnswers: { type: 'array', items: { $ref: getSchemaPath(RsvpAnswerDto) } } },
+            },
+            event: {
+              type: 'object',
+              required: ['status', 'rsvpOpen', 'cancellation', 'rsvpDeadline', 'rsvpQuestions'],
+              additionalProperties: true,
+              properties: {
+                status: { type: 'string', enum: ['PUBLISHED', 'CANCELLED'] },
+                rsvpOpen: { type: 'boolean' },
+                design: { nullable: true, allOf: [{ $ref: getSchemaPath(InvitationDesignSnapshotDto) }] },
+                coverImageUrl: { type: 'string', format: 'uri', nullable: true, description: 'Published cover image.' },
+                gallery: {
+                  type: 'array', description: 'Published gallery images, in display order.',
+                  items: { type: 'object', properties: {
+                    id: { type: 'string', format: 'uuid' }, imageUrl: { type: 'string', format: 'uri' }, order: { type: 'integer' },
+                  } },
+                },
+                musicUrl: { type: 'string', format: 'uri', nullable: true, description: 'Published invitation music.' },
+                cancellation: {
+                  type: 'object', nullable: true,
+                  properties: {
+                    cancelledAt: { type: 'string', format: 'date-time' },
+                    message: { type: 'string' },
+                  },
+                },
+                rsvpDeadline: { type: 'string', format: 'date-time', nullable: true, example: '2027-04-20T12:00:00.000Z' },
+                rsvpQuestions: { type: 'array', items: { $ref: getSchemaPath(RsvpQuestionDto) } },
+              },
+            },
+          },
+        },
+      },
+    },
+  })
+  async getInvitation(@Param('token') token: string, @Req() request: FastifyRequest) {
+    const invitation = await this.rsvpService.getInvitationByToken(token);
+    return { ...invitation, event: { ...invitation.event, musicUrl: audioPlaybackUrl(invitation.event.musicUrl, request) } };
   }
 
   @Post(':token/rsvp')
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     summary: 'Submit or update RSVP attendance decision',
     description:
-      'Allows invited guests to confirm attendance (ACCEPTED) or decline (DECLINED), specify confirmed companions, and submit dietary/attendance notes.',
+      'Accept or decline before the RSVP cutoff. On acceptance, send answers for the active required questions. Omitting answers preserves saved active answers, and providing the array replaces them. Declining clears active answers and does not require answering questions.',
   })
-  @ApiResponse({ status: 200, description: 'RSVP recorded successfully' })
+  @ApiResponse({
+    status: 201, description: 'RSVP and answers saved together.',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean', example: true },
+        statusCode: { type: 'integer', example: 201 },
+        message: { type: 'string' },
+        timestamp: { type: 'string', format: 'date-time' },
+        data: {
+          type: 'object',
+          properties: {
+            message: { type: 'string' },
+            guest: {
+              type: 'object',
+              properties: {
+                id: { type: 'string', format: 'uuid' },
+                name: { type: 'string' },
+                status: { type: 'string', enum: ['ACCEPTED', 'DECLINED'] },
+                companionsConfirmed: { type: 'integer' },
+                rsvpAnswers: { type: 'array', items: { $ref: getSchemaPath(RsvpAnswerDto) } },
+              },
+            },
+          },
+        },
+      },
+    },
+  })
+  @ApiResponse({ status: 400, description: 'A required answer is missing, an option is invalid, or a question is duplicate, archived or belongs to another event.' })
+  @ApiResponse({ status: 404, description: 'Invitation token is invalid or invitation is unavailable.' })
+  @ApiResponse({ status: 409, description: 'Event cancelled (EVENT_CANCELLED), the RSVP deadline passed, or the reply changed during the update.' })
   async submitRsvp(
     @Param('token') token: string,
     @Body() dto: SubmitRsvpDto,

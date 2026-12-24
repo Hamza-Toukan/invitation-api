@@ -10,6 +10,8 @@ import { Logger } from 'nestjs-pino';
 import helmet from '@fastify/helmet';
 import cors from '@fastify/cors';
 import { AppModule, ObserveInstrument } from './app.module';
+import { COVER_IMAGE_MIME_TYPES, MAX_COVER_IMAGE_BYTES } from './modules/media/cover-image';
+import { MUSIC_MIME_TYPE, MAX_MUSIC_BYTES } from './modules/media/music-file';
 
 // Polyfill BigInt serialization for JSON responses (used in EventAnalytics, AuditLog, SystemErrorLog)
 (BigInt.prototype as unknown as { toJSON: (this: bigint) => string }).toJSON =
@@ -18,7 +20,26 @@ import { AppModule, ObserveInstrument } from './app.module';
   };
 
 async function bootstrap() {
+  if (process.env.NODE_ENV === 'production') {
+    for (const name of ['JWT_SECRET', 'JWT_REFRESH_SECRET', 'OTP_SECRET']) {
+      if (!process.env[name]) throw new Error(`${name} must be configured in production`);
+    }
+  }
   const fastifyAdapter = new FastifyAdapter();
+  fastifyAdapter.getInstance().addContentTypeParser(
+    ['application/octet-stream', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'multipart/form-data'],
+    { parseAs: 'buffer', bodyLimit: 5 * 1024 * 1024 },
+    (_request, body, done) => done(null, body),
+  );
+  fastifyAdapter.getInstance().addContentTypeParser(
+    [...COVER_IMAGE_MIME_TYPES], { parseAs: 'buffer', bodyLimit: MAX_COVER_IMAGE_BYTES },
+    (_request, body, done) => done(null, body),
+  );
+
+  fastifyAdapter.getInstance().addContentTypeParser(
+    MUSIC_MIME_TYPE, { parseAs: 'buffer', bodyLimit: MAX_MUSIC_BYTES },
+    (_request, body, done) => done(null, body),
+  );
 
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
@@ -116,6 +137,7 @@ async function bootstrap() {
       'JWT-auth',
     )
     .addBearerAuth()
+    .addBearerAuth({ type: 'http', scheme: 'bearer', description: 'Notification gateway callback secret' }, 'invitation-webhook')
     .build();
 
   const document = SwaggerModule.createDocument(app, swaggerConfig);

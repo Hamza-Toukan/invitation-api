@@ -34,6 +34,7 @@ enum EventStatus {
   DRAFT
   PUBLISHED
   EXPIRED
+  CANCELLED
 }
 
 enum GuestStatus {
@@ -76,6 +77,8 @@ model User {
 
   events                     Event[]
   orders                     Order[]
+  receptionMemberships       EventReceptionMember[]
+  coordinatorMemberships     EventCoordinator[]
   manualPaymentVerifications ManualPaymentVerification[] @relation("VerifiedManualPayments")
 
   @@index([phone_number])
@@ -98,6 +101,14 @@ model OtpVerification {
   @@map("otp_verifications")
 }
 
+enum PlanCapability {
+  PHOTO_GALLERY
+  MESSAGING
+  TABLE_SEATING
+  RECEPTION
+  REPORT_EXPORTS
+}
+
 /// Subscription and pay-per-event pricing tiers (e.g. Basic, Premium, Luxury)
 model PricingPlan {
   id          String   @id @default(uuid()) @db.Uuid
@@ -107,8 +118,10 @@ model PricingPlan {
   currency    String   @default("JOD")
   max_guests  Int      @default(200)
   features    Json?
+  capabilities PlanCapability[] @default([])
   is_active   Boolean  @default(true)
   createdAt   DateTime @default(now()) @map("created_at")
+  orders      Order[]
 
   @@index([slug])
   @@index([is_active])
@@ -176,11 +189,25 @@ model Event {
   status               EventStatus @default(DRAFT)
   event_title          String
   event_date           DateTime
+  schedule_revision    Int         @default(0)
+  rsvp_reply_deadline  DateTime?
+  legacy_plan_access    Boolean     @default(false)
   location_name        String?
   location_coordinates Json?
   location_url         String?
   music_url            String?
+  music_draft_url       String?
+  music_draft_track_id  String?     @db.Uuid
+  music_revision        Int         @default(0)
+  music_published_revision Int?
   custom_config        Json?
+  cover_draft_url       String?
+  cover_published_url   String?
+  cover_revision        Int         @default(0)
+  cover_published_revision Int?
+  gallery_revision      Int         @default(0)
+  gallery_published_revision Int?
+  gallery_published     Json?
   published_at         DateTime?
   expires_at           DateTime?
   createdAt            DateTime    @default(now()) @map("created_at")
@@ -190,6 +217,17 @@ model Event {
   template      Template               @relation(fields: [template_id], references: [id], onDelete: Restrict)
   gallery       EventGallery[]
   guests        Guest[]
+  tables        EventTable[]
+  rsvpReminders RsvpReminder[]
+  rsvpQuestions RsvpQuestion[]
+  invitationPreview InvitationPreview?
+  invitationDesign InvitationDesign?
+  guestImportPreviews GuestImportPreview[]
+  scheduleChanges EventScheduleChange[]
+  cancellation  EventCancellation?
+  receptionTeam EventReceptionMember[]
+  coordinators  EventCoordinator[]
+  checkInLog    ReceptionCheckIn[]
   wishes        GuestWish[]
   orders        Order[]
   notifications NotificationDispatch[]
@@ -201,6 +239,41 @@ model Event {
   @@index([status])
   @@index([event_date])
   @@map("events")
+}
+
+model GuestImportPreview {
+  id              String   @id @default(uuid()) @db.Uuid
+  eventId         String   @map("event_id") @db.Uuid
+  hostId          String   @map("host_id") @db.Uuid
+  rows            Json?
+  importedCount   Int?     @map("imported_count")
+  expiresAt       DateTime @map("expires_at")
+  event           Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+  @@index([expiresAt])
+  @@map("guest_import_previews")
+}
+
+model InvitationDesign {
+  eventId           String   @id @map("event_id") @db.Uuid
+  revision          Int
+  draftConfig       Json     @map("draft_config")
+  publishedRevision Int?     @map("published_revision")
+  publishedConfig   Json?    @map("published_config")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+  event             Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@map("invitation_designs")
+}
+
+model InvitationPreview {
+  eventId   String   @id @map("event_id") @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@map("invitation_previews")
 }
 
 /// Event photo memories and gallery showcase
@@ -218,10 +291,70 @@ model EventGallery {
   @@map("event_galleries")
 }
 
+model EventReceptionMember {
+  eventId String   @map("event_id") @db.Uuid
+  userId  String   @map("user_id") @db.Uuid
+  addedAt DateTime @default(now()) @map("added_at")
+  event   Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, userId])
+  @@index([userId])
+  @@map("event_reception_members")
+}
+
+enum CoordinatorPermission {
+  GUESTS_READ
+  GUESTS_WRITE
+  GUESTS_DELETE
+  RSVP_READ
+  RSVP_WRITE
+}
+
+model EventCoordinator {
+  eventId     String                  @map("event_id") @db.Uuid
+  userId      String                  @map("user_id") @db.Uuid
+  permissions CoordinatorPermission[]
+  addedAt     DateTime                @default(now()) @map("added_at")
+  updatedAt   DateTime                @updatedAt @map("updated_at")
+  event       Event                   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user        User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, userId])
+  @@index([userId])
+  @@map("event_coordinators")
+}
+
+model ReceptionCheckIn {
+  guestId     String   @id @map("guest_id") @db.Uuid
+  eventId     String   @map("event_id") @db.Uuid
+  actorId     String   @map("actor_id") @db.Uuid
+  actorName   String?  @map("actor_name")
+  guestName   String   @map("guest_name")
+  checkedInAt DateTime @map("checked_in_at")
+  event       Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, checkedInAt, guestId])
+  @@map("reception_check_ins")
+}
+
+model EventTable {
+  id        String @id @default(uuid()) @db.Uuid
+  event_id  String @db.Uuid
+  name      String
+  capacity  Int
+  event     Event  @relation(fields: [event_id], references: [id], onDelete: Cascade)
+  guests    Guest[]
+
+  @@unique([event_id, name])
+  @@map("event_tables")
+}
+
 /// Guests invited to an event with unique RSVP tokens and QR codes
 model Guest {
   id                   String      @id @default(uuid()) @db.Uuid
   event_id             String      @db.Uuid
+  table_id             String?     @db.Uuid
   guest_name           String
   phone_number         String?
   invitation_token     String      @unique
@@ -235,8 +368,12 @@ model Guest {
   createdAt            DateTime    @default(now()) @map("created_at")
 
   event      Event                  @relation(fields: [event_id], references: [id], onDelete: Cascade)
+  table      EventTable?            @relation(fields: [table_id], references: [id], onDelete: SetNull)
   wishes     GuestWish[]
   dispatches NotificationDispatch[]
+  reminderAttempts RsvpReminderAttempt[]
+  invitationDispatch InvitationDispatch?
+  rsvpAnswers RsvpAnswer[]
 
   @@index([event_id])
   @@index([invitation_token])
@@ -244,6 +381,207 @@ model Guest {
   @@index([phone_number])
   @@index([status])
   @@map("guests")
+}
+
+enum InvitationDispatchStatus {
+  QUEUED
+  SENDING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  UNKNOWN
+  SKIPPED
+}
+
+enum EventUpdateAudience {
+  ACCEPTED
+  NON_DECLINED
+}
+
+enum EventUpdateKind {
+  SCHEDULE_CHANGE
+  CANCELLATION
+}
+
+model EventScheduleChange {
+  id                String               @id @default(uuid()) @db.Uuid
+  eventId           String               @map("event_id") @db.Uuid
+  revision          Int
+  kind              EventUpdateKind      @default(SCHEDULE_CHANGE)
+  notice            String?
+  eventTitle        String               @map("event_title")
+  eventDate         DateTime             @map("event_date")
+  locationName      String?              @map("location_name")
+  locationUrl       String?              @map("location_url")
+  dateChanged       Boolean              @map("date_changed")
+  locationChanged   Boolean              @map("location_changed")
+  createdAt         DateTime             @default(now()) @map("created_at")
+  previewId         String?              @map("preview_id") @db.Uuid
+  previewExpiresAt  DateTime?            @map("preview_expires_at")
+  audience          EventUpdateAudience?
+  previewRecipients Json?                @map("preview_recipients")
+  confirmedAt       DateTime?            @map("confirmed_at")
+  queuedCount       Int                  @default(0) @map("queued_count")
+  event             Event                @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  deliveries        EventUpdateDelivery[]
+
+  @@unique([eventId, revision])
+  @@map("event_schedule_changes")
+}
+
+model EventCancellation {
+  eventId           String    @id @map("event_id") @db.Uuid
+  previewId         String    @map("preview_id") @db.Uuid
+  scheduleRevision  Int       @map("schedule_revision")
+  expiresAt         DateTime  @map("expires_at")
+  message           String
+  notifyGuests      Boolean   @map("notify_guests")
+  previewRecipients Json      @map("preview_recipients")
+  confirmedAt       DateTime? @map("confirmed_at")
+  stoppedReminders  Int       @default(0) @map("stopped_reminders")
+  event             Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@map("event_cancellations")
+}
+
+model EventUpdateDelivery {
+  id          String                   @id @default(uuid()) @db.Uuid
+  changeId    String                   @map("change_id") @db.Uuid
+  guestId     String                   @map("guest_id") @db.Uuid
+  guestName   String                   @map("guest_name")
+  phoneNumber String                   @map("phone_number")
+  status      InvitationDispatchStatus @default(QUEUED)
+  queuedAt    DateTime                 @default(now()) @map("queued_at")
+  claimedAt   DateTime?                @map("claimed_at")
+  updatedAt   DateTime                 @updatedAt @map("updated_at")
+  messageId   String?                  @map("message_id")
+  error       String?
+  change      EventScheduleChange      @relation(fields: [changeId], references: [id], onDelete: Cascade)
+
+  @@unique([changeId, phoneNumber])
+  @@index([status, queuedAt])
+  @@map("event_update_deliveries")
+}
+
+model InvitationDispatch {
+  id          String                   @id @default(uuid()) @db.Uuid
+  guestId     String                   @unique @map("guest_id") @db.Uuid
+  attemptId   String                   @unique @default(uuid()) @map("attempt_id") @db.Uuid
+  status      InvitationDispatchStatus @default(QUEUED)
+  queuedAt    DateTime                 @default(now()) @map("queued_at")
+  claimedAt   DateTime?                @map("claimed_at")
+  updatedAt   DateTime                 @updatedAt @map("updated_at")
+  messageId   String?                  @map("message_id")
+  error       String?
+  guest       Guest                    @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  priorAttempts InvitationDispatchAttempt[]
+
+  @@index([status, queuedAt])
+  @@map("invitation_dispatches")
+}
+
+model InvitationDispatchAttempt {
+  id          String             @id @db.Uuid
+  dispatchId  String             @map("dispatch_id") @db.Uuid
+  queuedAt    DateTime           @map("queued_at")
+  failedAt    DateTime           @map("failed_at")
+  messageId   String?            @map("message_id")
+  error       String?
+  dispatch    InvitationDispatch @relation(fields: [dispatchId], references: [id], onDelete: Cascade)
+
+  @@index([dispatchId, failedAt])
+  @@map("invitation_dispatch_attempts")
+}
+
+enum RsvpQuestionType {
+  TEXT
+  SINGLE_CHOICE
+  YES_NO
+}
+
+model RsvpQuestion {
+  id         String           @id @default(uuid()) @db.Uuid
+  eventId    String           @map("event_id") @db.Uuid
+  label      String
+  type       RsvpQuestionType
+  required   Boolean          @default(false)
+  options    String[]         @default([])
+  createdAt  DateTime         @default(now()) @map("created_at")
+  archivedAt DateTime?       @map("archived_at")
+  event      Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  answers    RsvpAnswer[]
+  reminder   RsvpReminder?
+
+  @@unique([id, eventId])
+  @@index([eventId, archivedAt, createdAt])
+  @@map("rsvp_questions")
+}
+
+model RsvpAnswer {
+  guestId    String       @map("guest_id") @db.Uuid
+  questionId String       @map("question_id") @db.Uuid
+  value      String
+  guest      Guest        @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  question   RsvpQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@id([guestId, questionId])
+  @@index([questionId])
+  @@map("rsvp_answers")
+}
+
+enum RsvpReminderStatus {
+  SCHEDULED
+  RUNNING
+  FINISHED
+  SKIPPED
+  CANCELLED
+}
+
+enum RsvpReminderKind {
+  RSVP
+  PRE_EVENT
+  QUESTION
+}
+
+enum RsvpReminderAttemptStatus {
+  SENDING
+  SENT
+  FAILED
+  UNKNOWN
+  SKIPPED
+}
+
+model RsvpReminder {
+  id          String             @id @default(uuid()) @db.Uuid
+  eventId     String             @map("event_id") @db.Uuid
+  questionId  String?            @map("question_id") @db.Uuid
+  kind        RsvpReminderKind   @default(RSVP)
+  sendAt      DateTime           @map("send_at")
+  channel     NotificationChannel
+  status      RsvpReminderStatus @default(SCHEDULED)
+  event       Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  question    RsvpQuestion?      @relation(fields: [questionId, eventId], references: [id, eventId], onDelete: Cascade)
+  attempts    RsvpReminderAttempt[]
+
+  // Event-level reminders retain a partial unique index in SQL.
+  @@unique([questionId, eventId])
+  @@index([status, sendAt])
+  @@map("rsvp_reminders")
+}
+
+model RsvpReminderAttempt {
+  reminderId  String                    @map("reminder_id") @db.Uuid
+  guestId     String                    @map("guest_id") @db.Uuid
+  claimedAt   DateTime                  @default(now()) @map("claimed_at")
+  status      RsvpReminderAttemptStatus @default(SENDING)
+  messageId   String?                   @map("message_id")
+  reminder    RsvpReminder              @relation(fields: [reminderId], references: [id], onDelete: Cascade)
+  guest       Guest                     @relation(fields: [guestId], references: [id], onDelete: Cascade)
+
+  @@id([reminderId, guestId])
+  @@index([guestId])
+  @@map("rsvp_reminder_attempts")
 }
 
 /// Interactive guestbook wishes and congratulations messages
@@ -270,6 +608,11 @@ model Order {
   id                    String      @id @default(uuid()) @db.Uuid
   event_id              String      @db.Uuid
   user_id               String      @db.Uuid
+  pricing_plan_id       String?     @db.Uuid
+  plan_max_guests       Int?
+  plan_capabilities     PlanCapability[] @default([])
+  upgrade_from_order_id String?     @db.Uuid
+  upgrade_target_price  Decimal?    @db.Decimal(10, 2)
   amount                Decimal     @db.Decimal(10, 2)
   currency              String      @default("JOD")
   status                OrderStatus @default(PENDING)
@@ -280,12 +623,16 @@ model Order {
 
   event              Event                      @relation(fields: [event_id], references: [id], onDelete: Restrict)
   user               User                       @relation(fields: [user_id], references: [id], onDelete: Restrict)
+  pricingPlan        PricingPlan?               @relation(fields: [pricing_plan_id], references: [id], onDelete: Restrict)
+  upgradeFrom        Order?                     @relation("OrderUpgrades", fields: [upgrade_from_order_id], references: [id], onDelete: NoAction)
+  upgrades           Order[]                    @relation("OrderUpgrades")
   manualVerification ManualPaymentVerification?
 
   @@index([event_id])
   @@index([user_id])
   @@index([status])
   @@index([transaction_reference])
+  @@index([upgrade_from_order_id])
   @@map("orders")
 }
 

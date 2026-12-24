@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { PrismaClient, TemplateCategory } from '@prisma/client';
+import { PlanCapability, PrismaClient, TemplateCategory, UserRole } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 
@@ -56,6 +56,7 @@ async function main() {
       price: 15.0,
       currency: 'JOD',
       max_guests: 150,
+      capabilities: [],
       features: {
         en: [
           'Up to 150 unique guest invitations',
@@ -80,6 +81,7 @@ async function main() {
       price: 35.0,
       currency: 'JOD',
       max_guests: 500,
+      capabilities: Object.values(PlanCapability),
       features: {
         en: [
           'Up to 500 unique guest invitations',
@@ -110,6 +112,7 @@ async function main() {
         price: plan.price,
         currency: plan.currency,
         max_guests: plan.max_guests,
+        capabilities: plan.capabilities,
         features: plan.features,
         is_active: plan.is_active,
       },
@@ -119,6 +122,7 @@ async function main() {
         price: plan.price,
         currency: plan.currency,
         max_guests: plan.max_guests,
+        capabilities: plan.capabilities,
         features: plan.features,
         is_active: plan.is_active,
       },
@@ -196,38 +200,39 @@ async function main() {
     });
   }
 
-  // 4. Audio Library Tracks
-  console.log('Inserting Curated Audio Tracks...');
-  const audioTracks = [
+  // Bundled audio tracks are installed by the audio library data migration.
+  // 4. Seed Users (Admin & Demo Host)
+  console.log('Inserting / updating Seed Users...');
+  const seedUsers = [
     {
-      title: 'زفة أردنية تراثية - دخلة العرسان (Traditional Jordanian Zaffeh)',
-      category: 'Zaffeh',
-      file_url: 'https://cdn.aura-invite.com/audio/traditional-zaffeh.mp3',
-      duration_seconds: 245,
+      phone_number: '+962799999999',
+      role: UserRole.ADMIN,
+      name: 'System Administrator',
+      email: 'admin@aura-invite.com',
     },
     {
-      title: 'معزوفة البيانو الكلاسيكية - الرومانسية الهادئة (Soft Romance Piano)',
-      category: 'Classical',
-      file_url: 'https://cdn.aura-invite.com/audio/soft-piano-romance.mp3',
-      duration_seconds: 180,
-    },
-    {
-      title: 'موسيقى احتفالية التخرج والنجاح (Grand Graduation March)',
-      category: 'Graduation',
-      file_url: 'https://cdn.aura-invite.com/audio/graduation-grand-march.mp3',
-      duration_seconds: 210,
+      phone_number: '+962791234567',
+      role: UserRole.HOST,
+      name: 'Demo Host (Ahmad Toukan)',
+      email: 'host@aura-invite.com',
     },
   ];
 
-  for (const audio of audioTracks) {
-    const existing = await prisma.audioLibrary.findFirst({
-      where: { title: audio.title },
+  for (const u of seedUsers) {
+    await prisma.user.upsert({
+      where: { phone_number: u.phone_number },
+      update: {
+        role: u.role,
+        name: u.name,
+        email: u.email,
+      },
+      create: {
+        phone_number: u.phone_number,
+        role: u.role,
+        name: u.name,
+        email: u.email,
+      },
     });
-    if (!existing) {
-      await prisma.audioLibrary.create({
-        data: audio,
-      });
-    }
   }
 
   console.log('✅ Seeding completed successfully!');

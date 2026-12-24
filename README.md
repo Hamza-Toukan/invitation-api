@@ -1,118 +1,305 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# منصة الدعوات الرقمية
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+مشروع دعوات تفاعلية مكوّن من API في `backend` باستخدام NestJS وPrisma وPostgreSQL، وواجهة React/Vite في `frontend`. تشمل الوظائف تسجيل الدخول برمز هاتف، إدارة المناسبات والضيوف، RSVP، التحقق من الحضور، الطلبات والدفع اليدوي، ولوحة الإدارة.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## التشغيل المحلي
 
-## Description
+المتطلبات: Node.js، npm، وPostgreSQL. ثبّت الحزم:
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Project setup
-
-```bash
-$ npm install
+```powershell
+npm --prefix backend ci
+npm --prefix frontend ci
 ```
 
-## Compile and run the project
+أنشئ `backend/.env` وضع فيه على الأقل:
 
-```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+```dotenv
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/invitation_db?schema=public
+JWT_SECRET=replace-with-a-long-random-secret
+JWT_REFRESH_SECRET=replace-with-another-long-random-secret
+OTP_SECRET=replace-with-another-long-random-secret
+OTP_DELIVERY_URL=https://your-sms-gateway.example/send
+OTP_DELIVERY_TOKEN=replace-with-provider-token
+ADMIN_PHONE_NUMBERS=+9627XXXXXXXX
+FRONTEND_URL=http://localhost:5173
 ```
 
-## Run tests
+`ADMIN_PHONE_NUMBERS` اختياري؛ لا يوجد رقم مدير افتراضي. استخدم الصيغة الدولية للهاتف. طبّق ترحيلات قاعدة البيانات، ثم شغّل بيانات البداية عند الحاجة:
 
-```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+```powershell
+cd backend
+npx prisma migrate deploy
+npx prisma generate
+npx prisma db seed
+cd ..
+npm run backend:dev
+npm run frontend:dev
 ```
 
-## Deployment
+ضع `VITE_API_URL=http://localhost:3000/api/v1` في `frontend/.env` إذا تغير عنوان API. توثيق API متاح على `/api/docs`.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+## حدود التشغيل الحالية
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+إرسال OTP يستدعي `OTP_DELIVERY_URL` بطلب POST يحوي JSON: `phoneNumber` و`code` و`expiresInSeconds`. يرسل `OTP_DELIVERY_TOKEN` كترويسة Bearer إن وُجد. يجب أن يكون العنوان مزودًا موثوقًا عبر HTTPS. في التطوير فقط يمكن ضبط `OTP_DEV_LOG_CODE=true` لطباعة الرمز محليًا؛ بدونه أو دون مزود ترجع نقطة الإرسال 503. يجب ضبط أسرار JWT وOTP قبل تشغيل الخادم في الإنتاج. رفع الوسائط يحتاج إعدادات R2 المناسبة.
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+قبل تطبيق ترحيل الفهرس الفريد للطلبات المعلقة، افحص أي دعوة لديها أكثر من طلب `PENDING` وحسم الطلبات القديمة؛ الترحيل سيرفض تلك البيانات حتى لا يغيّر سجلات الدفع تلقائيًا.
+
+## التحقق
+
+```powershell
+npm run build
+npm run backend:test
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+تفاصيل العمل الجاري في [خطة التنفيذ](IMPLEMENTATION_PLAN.md).
 
-## Observability
+## واجهة ملخص الحضور للفرونت إند
 
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
+`GET /api/v1/events/{eventId}/guests/attendance-summary` يحتاج `Authorization: Bearer <accessToken>` لصاحب المناسبة أو المدير. الاستجابة ضمن غلاف API المعتاد؛ القيم داخل `data` هي `total` و`accepted` و`declined` و`pending` و`checkedIn` و`notArrived`. كل قيمة تعد سجلات الضيوف، لا عدد المرافقين. `notArrived = accepted - checkedIn`. يمكن للواجهة طلبها دوريًا؛ المسار نفسه لا يرسل تحديثات فورية. الأخطاء الممكنة: `401` لجلسة غير صالحة، `403` لمناسبة تخص مضيفًا آخر، و`404` لمناسبة غير موجودة. النموذج الكامل والأمثلة موجودة في Swagger على `/api/docs` وفي `backend/swagger.json`.
 
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
+## إدارة الطاولات للفرونت إند
 
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
+جميع المسارات التالية تحتاج Bearer JWT لصاحب المناسبة أو المدير، وترد ضمن غلاف API القياسي الذي يحتوي `data`:
 
-This project is already instrumented. Create a free account at [observe.nestjs.com](https://observe.nestjs.com), add an application, and paste the generated app key and secret into the `ObserveModule.forRoot()` call in `src/app.module.ts`.
+- `POST /api/v1/events/{eventId}/tables` مع `{ "name": "A-1", "capacity": 10 }` لإنشاء طاولة. الاسم فريد داخل المناسبة والسعة تشمل الضيف ومرافقيه المؤكدين.
+- `GET /api/v1/events/{eventId}/tables` يعيد كل الطاولات مع `occupiedSeats` و`availableSeats`.
+- `PATCH /api/v1/events/{eventId}/tables/guests/{guestId}` مع `{ "tableId": "<uuid>" }` لتوزيع ضيف، أو `{ "tableId": null }` لإزالة التوزيع. يرجع سجل الضيف المحدث. خطأ `400` يعني تجاوز السعة أو تعارض توزيع، و`404` يعني أن الضيف أو الطاولة لا ينتميان للمناسبة.
 
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
+اسم الطاولة يظهر في حقل `guest.table` من الدعوة العامة وفي نتيجة فحص QR وفي بطاقة PDF. حقل `notes` بقي للملاحظات فقط. يجب تطبيق ترحيل `20261222140000_event_tables` وتوليد Prisma Client قبل تشغيل النسخة الجديدة. راجع Swagger للأمثلة ونماذج الطلب والاستجابة.
 
-## Resources
+## حدود الباقات المدفوعة
 
-Check out a few resources that may come in handy when working with NestJS:
+| الباقة | حد الدعوات | الميزات |
+| --- | ---: | --- |
+| Basic | 150 | الدعوة وRSVP والأسئلة المخصصة والملخص داخل التطبيق وبطاقة الضيف PDF |
+| VIP | 500 | ميزات Basic ومعرض حتى 15 صورة وإرسال واتساب والتذكيرات والطاولات والاستقبال بالـQR وتصدير التقارير Excel وPDF |
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+كل سجل ضيف يستهلك دعوة واحدة. المرافقون يُحسبون ضمن سعة الطاولة. إضافة ضيف أو دفعة أو استيراد Excel تخضع للحد نفسه. الدفعة أو الملف اللي بتتجاوز الحد تُرفض بالكامل.
 
-## Support
+- `GET /api/v1/pricing-plans` يعرض `max_guests` ورموز `capabilities` لكل باقة.
+- `GET /api/v1/events/{eventId}/entitlements` لصاحب المناسبة أو المدير. يعرض `state` و`planId` و`maxGuests` و`guestCount` و`remainingGuestSlots` و`maxGalleryImages` و`capabilities`. الحالات هي `UNPAID` و`PAID` و`LEGACY`. الحد غير المطبق يرجع `null`.
+- `POST /api/v1/orders` يحفظ حد الضيوف والصلاحيات وقت الطلب. عند اعتماد الدفع يعيد الباك إند فحص العدد والمحتوى ثم يفعّل الصلاحيات من الطلب المحفوظ. تعديل كتالوج الباقات يؤثر على الطلبات الجديدة.
+- يمكن تجهيز المعرض والطاولات في المسودة. إذا اخترت Basic، احذف الصور والطاولات قبل الشراء. يحذف `DELETE /api/v1/events/{eventId}/tables/{tableId}` الطاولة ويفكّ تخصيصها للضيوف.
+- المناسبات المنشورة أو المنتهية وقت الترحيل، والطلبات القديمة التي تُعتمد من دون باقة مسجّلة، تحتفظ بالصلاحيات السابقة.
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+تظهر رموز الأخطاء في `details`. يرجع `PLAN_FEATURE_REQUIRED` مع 403 لميزة خارج الباقة. يرجع `PLAN_GUEST_LIMIT_EXCEEDED` أو `PLAN_GALLERY_LIMIT_EXCEEDED` أو `PLAN_CONTENT_NOT_INCLUDED` مع 400 لحدّ تم تجاوزه أو لمحتوى مسودة خارج الباقة.
 
-## Stay in touch
+### ترقية مناسبة مدفوعة من Basic إلى VIP
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+صاحب المناسبة المنشورة قبل انتهائها يقدر يطلب تسعيرة عبر `GET /api/v1/events/{eventId}/upgrade`. فرق السعر هو سعر VIP الحالي مطروحًا منه المبلغ المدفوع فعليًا لباقة Basic بعد الخصم. لازم تكون العملة نفسها وتكون باقة Basic مسجّلة على الطلب الأصلي.
 
-## License
+1. أرسل `{"expectedAmountDue":"20.00"}` إلى `POST /api/v1/events/{eventId}/upgrade` باستخدام قيمة `amountDue` من التسعيرة. عند تغيّر السعر، يرجع `409 UPGRADE_PRICE_CHANGED`. تكرار الطلب بالمبلغ نفسه يرجع طلب الترقية الموجود.
+2. إذا رجعت الحالة `PENDING`، ارفع إيصال الفرق على `POST /api/v1/orders/{orderId}/cliq-receipt` باستخدام `orderId` الخاص بالترقية. إذا كان الفرق صفرًا، تتفعّل VIP فورًا وتكون الحالة `COMPLETED`.
+3. يعتمد المدير الدفعة من `POST /api/v1/admin/orders/{orderId}/verify`. بعد الموافقة يرجع مسار `entitlements` حدود VIP وصلاحياتها. عند الرفض تستمر Basic ويقدر المضيف يبدأ طلب ترقية جديد.
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+تظل المناسبة نفسها بكل روابطها ورموز QR وردود الضيوف. المبلغ والميزات وحدّ الضيوف محفوظة وقت إنشاء طلب الترقية.
+
+## تعديل بيانات الضيف والمرافقين
+
+`PATCH /api/v1/events/{eventId}/guests/{guestId}` يحتاج Bearer JWT لصاحب المناسبة أو المدير. أرسل حقلًا واحدًا أو أكثر من `guestName` و`phoneNumber` و`notes` و`companionsAllowed` و`companionsConfirmed`. مثلًا `{"guestName":"أحمد التميمي","companionsAllowed":3,"companionsConfirmed":2}`. لإزالة الهاتف أو الملاحظة أرسل `null`. الرد يرجع سجل الضيف المحدّث داخل `data`، مع نفس رابط الدعوة ورمز QR.
+
+إذا بدك تنزّل الحد المسموح لأقل من العدد المؤكد، أرسل العدد المؤكد الجديد بنفس الطلب. زيادة العدد المؤكد تتطلب قبول الدعوة وسعة كافية بالطاولة إذا كان الضيف معيّنًا عليها. التعديل يحافظ على حالة RSVP وسجل الدخول، ومساره موثّق تحت **Host Guests** في Swagger.
+
+## معاينة واستيراد المدعوين من Excel
+
+ارفع ملف `.xlsx` على `POST /api/v1/events/{eventId}/guests/import-excel/preview` بحقل `file` أو كمحتوى ثنائي. مسار الرفع السابق `/import-excel` يرجع المعاينة أيضًا. يكفي عمود بعنوان `رقم الهاتف` أو `phone` بالصف الأول، وتحته رقم واحد بكل صف. يُفضّل تنسيق الخلايا كنص حتى يحتفظ Excel بعلامة `+` والأصفار الأولى.
+
+المعاينة تعرض رقم الصف الأصلي وحالته وسبب الخطأ أو التكرار. الرقم الموجود مسبقًا في المناسبة يُعد مكررًا، وداخل الملف تُقبل أول نسخة صالحة من الرقم. الصف اللي فيه رقم فقط يأخذ اسم «ضيف» قابل للتعديل. `quota` توضح عدد الدعوات التي سيضيفها الملف، والمتبقي في الباقة، ومقدار التجاوز.
+
+إذا كانت `canConfirm` مفعّلة، يقدر صاحب المناسبة تأكيد الحفظ خلال 30 دقيقة عبر `POST /api/v1/events/{eventId}/guests/import-excel/{previewId}/confirm`. التأكيد يحفظ الصفوف الصالحة فقط بعد إعادة فحص حد الباقة والأرقام. إذا صار رقم جديد مكررًا أو صارت المساحة غير كافية، ما ينحفظ أي صف. تكرار التأكيد خلال مدة المعاينة يرجّع نفس النتيجة من دون إضافة ضيوف مرة ثانية.
+
+## إرسال الدعوات الشخصية عبر واتساب
+
+مسارات المضيف والمدير تحت `/api/v1/events/{eventId}/invitations/whatsapp`.
+
+| المسار | الاستخدام |
+| --- | --- |
+| `GET /preview` | معاينة الضيوف المؤهلين، وعدد غير المؤهلين ومن سبق إدراجهم، وحالة إعداد الإرسال. |
+| `POST /` | إرسال `{}` لإدراج كل الضيوف المؤهلين أو `{"guestIds":["<uuid>"]}` لإدراج مجموعة. يرجع `202` بعد حفظ الدفعة في قائمة الانتظار. |
+| `GET /?page=1&limit=50&status=SENT` | متابعة حالة كل دعوة. فلتر `status` اختياري ويغيّر القائمة فقط. `counts` تعرض الإجماليات لكل المناسبة. |
+
+الإرسال للمناسبات المنشورة والقادمة. لكل سجل ضيف دعوة واتساب واحدة، حتى لو كرر المضيف الطلب أو اختار ضيوفًا متداخلين. يمكن إدراج ضيوف جدد بطلب لاحق. يراجع العامل أهلية الضيف والمناسبة قبل الإرسال. `SENT` يعني أن البوابة قبلت الرسالة، و`DELIVERED` أو `READ` يحتاجان تأكيد البوابة. حالات `FAILED` و`UNKNOWN` و`SKIPPED` تظل محفوظة، ولا يُعاد إرسالها تلقائيًا.
+
+اضبط `INVITATION_WHATSAPP_ENABLED=true` و`INVITATION_WHATSAPP_TEMPLATE` باسم قالب واتساب معتمد، و`RSVP_INVITATION_BASE_URL` على أصل موقع الدعوات، و`NOTIFICATION_DELIVERY_URL` على بوابة الإرسال. أضف `NOTIFICATION_DELIVERY_TOKEN` إذا احتاجته البوابة. يرسل الطلب معاملات القالب `guestName` و`eventTitle` و`invitationUrl`، ومعرّف `dispatchId` في JSON وترويسة `Idempotency-Key`.
+
+لتأكيد التسليم أو القراءة، اضبط `INVITATION_WHATSAPP_WEBHOOK_TOKEN` كسرّ مشترك مع البوابة. تستدعي البوابة `POST /api/v1/webhooks/invitation-whatsapp` باستخدام `Authorization: Bearer <secret>` وترسل `{"dispatchId":"<uuid>","status":"DELIVERED","messageId":"<provider-id>"}`. الحالات المقبولة هي `SENT` و`DELIVERED` و`READ` و`FAILED`. استخدم نفس `dispatchId` من طلب الإرسال الأصلي. هذا العقد لبوابة الإرسال المهيأة للمشروع.
+
+لإعادة المحاولة، استخدم `POST /api/v1/events/{eventId}/invitations/whatsapp/{dispatchId}/retry`. خذ `id` الثابت للمسار و`attemptId` لجسم الطلب من نتيجة متابعة الإرسال، وتأكد أن `retryable` مفعّل. يمكن تعديل رقم الضيف قبل الطلب. يحفظ النظام المحاولة الفاشلة، ويستخدم معرّفًا جديدًا للبوابة مع نفس رابط الدعوة. تكرار طلب المحاولة السابقة يرجع `409`. تعرض متابعة الإرسال آخر عشر محاولات فاشلة مؤرشفة في `priorAttempts`.
+
+## إشعارات واتساب عند تغيير الموعد أو المكان
+
+إذا تغيّر وقت مناسبة منشورة أو مكانها عبر `PATCH /api/v1/events/{eventId}`، يرجع التعديل `scheduleChangeId`. الحفظ يسمح باستكمال المعاينة لاحقًا. إذا تغيّر الموعد، تُنقل نهاية صلاحية الدعوة معه بنفس المدة الفاصلة.
+
+المسارات تحت `/api/v1/events/{eventId}/updates/whatsapp`.
+
+| المسار | الاستخدام |
+| --- | --- |
+| `GET /` | قائمة التغييرات الحالية والسابقة ومعرّفاتها. |
+| `POST /{changeId}/preview` | أرسل `{"audience":"ACCEPTED"}` للمؤكدين أو `NON_DECLINED` للمؤكدين واللي لسه ما ردوا. يعرض نص التحديث والمستلمين والأرقام غير الصالحة والمكررة. |
+| `POST /{changeId}/confirm` | أرسل `{"previewId":"<uuid>"}` من أحدث معاينة خلال 30 دقيقة. إذا تغيّرت القائمة أو تفاصيل المناسبة، اعمل معاينة جديدة. |
+| `GET /{changeId}` | متابعة حالة كل إرسال والإجماليات مع تصفية اختيارية حسب الحالة. |
+
+الإرسال يتطلب صلاحية `MESSAGING`. تُرسل رسالة واحدة لكل رقم صالح ومطبّع في كل تغيير بعد التأكيد. يُحتسب الرقم المشترك لمستلم واحد مع أولوية الضيف المؤكد. إعادة نفس طلب التأكيد ترجع نتيجة التأكيد السابق. قبل الإرسال، يعيد العامل فحص أحدث تغيير وحالة الضيف ورقمه. يبقى رابط الدعوة الشخصي نفسه.
+
+فعّل الإرسال بإعدادات واتساب الموجودة وأضف `EVENT_UPDATE_WHATSAPP_TEMPLATE` باسم قالب معتمد يقبل `guestName` و`eventTitle` و`updateText` و`invitationUrl`. يذكر نص التحديث التوقيت بصيغة UTC. حالات التسليم والقراءة تصل من بوابة الإرسال على مسار `/api/v1/webhooks/invitation-whatsapp` نفسه.
+
+## إلغاء المناسبة
+
+صاحب المناسبة المنشورة يفتح معاينة عبر `POST /api/v1/events/{eventId}/cancellation/preview`. يقدر يضيف `note` تظهر في رابط الدعوة ورسالة الإلغاء. المعاينة تعرض المؤكدين والضيوف اللي لسه ما ردّوا، وتختار مستلمًا واحدًا لكل رقم صالح. `notifyGuests` قيمته الافتراضية `true`. لاستخدام الإلغاء بدون واتساب، مثلًا مع Basic أو إذا البوابة مش مهيّأة، أرسل `{"notifyGuests":false}`.
+
+لتأكيد الإلغاء أرسل `{"previewId":"<uuid>"}` إلى `POST /api/v1/events/{eventId}/cancellation/confirm` خلال 30 دقيقة. إذا تغيّر الموعد أو المكان أو المستلمون، اعمل معاينة جديدة. نفس التأكيد يرجّع نفس النتيجة، ومنها عدد التذكيرات المتوقفة و`changeId` لمتابعة الرسائل عبر `GET /api/v1/events/{eventId}/updates/whatsapp/{changeId}`.
+
+بعد التأكيد، رابط الدعوة نفسه يرجع `event.status=CANCELLED` و`event.rsvpOpen=false` ورسالة الإلغاء. تنغلق الردود ويبقى سجل الردود السابقة. تذكيرات RSVP المجدولة أو قيد المعالجة تتوقف وتظهر بحالة `CANCELLED`، مع بقاء سجل المحاولات. الرسائل المُسلّمة للبوابة قبل الإلغاء لا يمكن سحبها.
+
+للإرسال الفعلي، استخدم إعدادات بوابة واتساب الحالية واضبط `EVENT_CANCELLATION_WHATSAPP_TEMPLATE` على قالب معتمد يقبل `guestName` و`eventTitle` و`updateText` و`invitationUrl`. الباقة تحتاج صلاحية `MESSAGING`. تأتي حالات التسليم والقراءة عبر رابط الـwebhook الحالي.
+
+## تذكيرات RSVP
+
+تحتاج هذه المسارات JWT لصاحب المناسبة أو المدير. تجد العقود والأمثلة تحت **Guest Reminders** في Swagger.
+
+| المسار تحت `/api/v1/events/{eventId}/reminders` | الاستخدام |
+| --- | --- |
+| `GET /pending-preview` | معاينة الضيوف الذين لم يردوا ولديهم رقم هاتف. |
+| `POST /rsvp` | جدولة تذكير لمن لم يرد بعد. أرسل `{"sendAt":"2027-04-20T15:00:00+03:00","channel":"SMS"}`. يدعم أيضًا `WHATSAPP`. يجب أن يسبق وقت الإرسال موعد المناسبة وانتهاء صلاحيتها والموعد النهائي للرد إن وُجد. |
+| `GET /rsvp` | قراءة الجدولة وحالتها وعدد المحاولات من كل نوع داخل `data.attempts`. |
+| `DELETE /rsvp` | إلغاء التذكير قبل بدء المعالجة. بعدها يمكن إنشاء جدول جديد. |
+| `POST /pre-event` | جدولة تذكير مستقل للمؤكدين فقط. يستخدم نفس حقول الجدولة. يجب أن يكون وقت الإرسال مستقبلًا وقبل المناسبة وانتهاء صلاحيتها. |
+| `GET /pre-event` | قراءة جدول تذكير المؤكدين وحالته وأعداد محاولات الإرسال. |
+| `DELETE /pre-event` | إلغاء تذكير المؤكدين قبل بدء المعالجة. |
+| `POST /questions/{questionId}` | جدولة تذكير لسؤال محدد باستخدام نفس حقول الجدولة. يرسل فقط للمؤكدين واللي بانتظار الرد وما عندهم إجابة محفوظة على السؤال. |
+| `GET /questions/{questionId}` | قراءة حالة تذكير السؤال وأعداد محاولاته. |
+| `DELETE /questions/{questionId}` | إلغاء تذكير السؤال قبل بدء المعالجة. |
+| `GET /questions/{questionId}/pending-preview` | معاينة الضيوف المؤهلين المتبقين، دون إرسال رسائل. |
+
+لكل مناسبة جدول واحد من النوعين العامين `RSVP` و`PRE_EVENT`، وجدول مستقل من النوع `QUESTION` لكل سؤال. يعيد العامل فحص حالة رد الضيف وقت الإرسال. تذكير السؤال يتجاوز الضيوف الذين أجابوا أو اعتذروا، ويتوقف عند أرشفة السؤال. لكل ضيف محاولة واحدة لكل جدول، حتى عند تشغيل أكثر من نسخة من الخادم. `SENT` يعني أن المزوّد قبل الطلب. تُسجّل نتيجة انقطاع الاتصال أو توقف العامل قبل حفظ النتيجة كـ `UNKNOWN` ولا يُعاد إرسالها تلقائيًا. يتوقف الإرسال عند حلول موعد المناسبة أو إلغاء نشرها أو انتهاء صلاحيتها. يتوقف تذكير `RSVP` و`QUESTION` عند إغلاق الرد، ويمكن إرسال تذكير المؤكدين بعد إغلاقه وقبل المناسبة.
+
+لتفعيل الإرسال الفعلي في الباك إند، اضبط `RSVP_REMINDERS_ENABLED=true` و`RSVP_INVITATION_BASE_URL` على أصل موقع الدعوات، و`NOTIFICATION_DELIVERY_URL` على بوابة الرسائل. اضبط `NOTIFICATION_DELIVERY_TOKEN` إذا تطلبت البوابة رمز Bearer. لواتساب استخدم `RSVP_WHATSAPP_TEMPLATE` لتذكير الرد و`RSVP_PRE_EVENT_WHATSAPP_TEMPLATE` لتذكير المؤكدين. يدعم القالبان معامل `invitationUrl`. يرسل الموصل JSON يتضمن `channel` و`phoneNumber` و`message` للـ SMS، أو `templateName` و`parameters` لواتساب. يفحص العامل المواعيد المستحقة كل 15 ثانية بين دفعات المعالجة. تبقى الجداول محفوظة إذا كان العامل معطّلًا أو إعداد القناة ناقصًا.
+
+لتذكير سؤال مخصص عبر واتساب، اضبط `RSVP_QUESTION_WHATSAPP_TEMPLATE` باسم قالب معتمد يأخذ `questionLabel` و`invitationUrl`. يحتاج SMS إلى بوابة الرسائل وإعداد رابط الدعوة فقط.
+
+### موعد إغلاق الرد
+
+يقرأ صاحب المناسبة أو المدير الموعد عبر `GET /api/v1/events/{eventId}/rsvp-deadline` ويعدّله عبر `PUT` على المسار نفسه. الطلب يقبل `{"deadline":"2027-04-20T15:00:00+03:00"}` لتحديد الموعد، أو `{"deadline":null}` لإزالته. يظهر الموعد في الدعوة العامة داخل `data.event.rsvpDeadline`.
+
+عند بلوغ الموعد، يرجع `POST /api/v1/invitations/{token}/rsvp` حالة `409` للردود الجديدة والتعديلات. تبقى الردود المسجلة كما هي، وتظل الدعوة متاحة وفق حالة النشر والصلاحية.
+
+## أسئلة RSVP المخصصة
+
+صاحب المناسبة أو المدير يدير الأسئلة ويشوف الإجابات. الأسئلة تدعم `TEXT` و`SINGLE_CHOICE` و`YES_NO`. أضف `options` للاختيار الواحد فقط. إذا بدك تغيّر نص سؤال أو خياراته، أرشفه وأنشئ سؤالًا جديدًا حتى تظل الإجابات السابقة مرتبطة بالصيغة التي ظهرت للضيف.
+
+| المسار تحت `/api/v1` | الاستخدام |
+| --- | --- |
+| `POST /events/{eventId}/rsvp-questions` | إنشاء سؤال. مثال الطلب `{"label":"شو الوجبة المفضلة؟","type":"SINGLE_CHOICE","required":true,"options":["نباتي","دجاج"]}`. |
+| `GET /events/{eventId}/rsvp-questions` | عرض الأسئلة الحالية والمؤرشفة. |
+| `DELETE /events/{eventId}/rsvp-questions/{questionId}` | أرشفة السؤال وإخفاؤه من الدعوة مع الاحتفاظ بإجاباته السابقة. |
+| `GET /events/{eventId}/rsvp-answers?page=1&limit=50` | عرض الإجابات حسب الضيف، بما فيها الإجابات القديمة للأسئلة المؤرشفة. استخدم `data.hasMore` للتنقّل بين الصفحات. |
+| `GET /events/{eventId}/rsvp-questions/{questionId}/summary?page=1&limit=50` | ملخص لسؤال واحد. يرجع إجمالي الضيوف وعدد المجاوبين واللي ما جاوبوا، وإحصاء كل خيار حتى لو عدده صفر، وصفحة من أسماء الضيوف اللي ما عندهم إجابة مع حالة حضورهم. |
+
+تعيد الدعوة العامة الأسئلة الحالية في `data.event.rsvpQuestions` وإجابات الضيف الحالي في `data.guest.rsvpAnswers`. يرسل الفرونت الإجابات مع `POST /invitations/{token}/rsvp` في مصفوفة `answers` على شكل `{"questionId":"<uuid>","value":"نباتي"}`. قيم نعم/لا هي النصوص `"yes"` و`"no"`، والاختيار الواحد يرسل نص الخيار كما هو.
+
+عند التأكيد، إرسال المصفوفة يستبدل الإجابات الحالية وإغفالها يحافظ عليها. يلزم الإجابة عن كل سؤال حالي مطلوب لقبول التأكيد. الاعتذار يمسح الإجابات الحالية دون طلب إجابات جديدة. تبقى الإجابات المؤرشفة في سجل المضيف، ويظل الموعد النهائي للرد مطبقًا. المسارات موثقة تحت **RSVP Questions** في Swagger.
+
+أعداد الملخص تشمل كل ضيوف المناسبة. `page` و`limit` يغيّران قائمة `unansweredGuests` فقط، و`hasMore` يوضح إذا في صفحة ثانية. تشمل القائمة كل ضيف ما عنده إجابة محفوظة على السؤال، بما في ذلك المعتذرون. استخدم `status` للتمييز بينهم. الأسئلة النصية تعرض أعداد الردود مع `optionCounts: []`، وملخص السؤال المؤرشف يحسب الإجابات التاريخية المحفوظة.
+
+### تنزيل قائمة الضيوف وإجاباتهم
+
+`GET /api/v1/events/{eventId}/guests/export-excel` يحتاج Bearer JWT لصاحب المناسبة أو المدير. يرجع ملف `.xlsx` مباشرة باسم `guests-{eventId}.xlsx`. يتضمن صفًا لكل ضيف، وأعمدة الضيوف الحالية، وعمودًا لكل سؤال مخصص حالي أو مؤرشف وله إجابات محفوظة. الأعمدة المؤرشفة معلّمة، والخلايا بدون إجابة تبقى فارغة. استقبل الرد في الفرونت كـ Blob واستخدم اسم الملف من `Content-Disposition` إذا كان متاحًا.
+
+### تنزيل ملخص إجابات RSVP
+
+`GET /api/v1/events/{eventId}/rsvp-questions/summary/export-excel` يحتاج Bearer JWT لصاحب المناسبة أو المدير. يرجع ملف `.xlsx` مباشرة باسم `rsvp-summary-{eventId}.xlsx`. استقبل الرد كـ Blob. الملف يشمل الأسئلة الحالية والمؤرشفة ويحتوي ثلاث أوراق:
+
+- **RSVP Summary** تعرض إجمالي الضيوف وعدد المجاوبين واللي ما جاوبوا لكل سؤال.
+- **Option Counts** تعرض عدد الضيوف لكل خيار، بما فيه الخيارات التي عددها صفر. الأسئلة النصية تظهر إجمالياتها في ورقة الملخص.
+- **Unanswered Guests** تعرض اسم ومعرّف وحالة ردّ كل ضيف ما عنده إجابة محفوظة لكل سؤال، بمن فيهم المعتذرون.
+
+معرّف السؤال يربط الصفوف بين الأوراق عندما يتكرر نص السؤال. يشمل التنزيل كل النتائج دون تقسيمها إلى صفحات، وعقده الثنائي موثّق في Swagger تحت **RSVP Questions**.
+
+`GET /api/v1/events/{eventId}/rsvp-questions/summary/export-pdf` ينزّل نفس الملخص بصيغة PDF لصاحب المناسبة أو المدير باسم `rsvp-summary-{eventId}.pdf`. يتضمن كل سؤال وإحصاءاته وقائمة غير المجيبين وحالة الرد، مع الخيارات التي عددها صفر والأسئلة المؤرشفة. التقرير يدعم العربية والإنجليزية، وخط Noto Sans Arabic المرفق يُنسخ إلى `dist` عند البناء. يرجع المسار `application/pdf` مباشرة ويمكن استقباله كـ Blob.
+
+## محرّر تصميم الدعوة
+
+يدعم المحرّر الزفاف الملكي الكلاسيكي `classic-royal-wedding`، والخطوبة بالزهور العصرية `modern-floral-engagement`، والتخرّج بالتميز الذهبي `golden-excellence-graduation`. يسترجع الداشبورد الخيارات عبر `GET /api/v1/templates/{slugOrId}/design-options`. لكل قالب ألوان ونصوص وأقسام افتراضية وخطوط مسموحة. تعرّف `textLimits` حقول النص المتاحة وأطوالها.
+
+- الخطوبة تبدأ بخط `CAIRO` وتدعم `AMIRI` أيضًا. يعرض قسم `ENGAGEMENT_ANNOUNCEMENT` النص `announcementText`.
+- التخرّج يبدأ بخط `TAJAWAL` ويدعم `CAIRO` أيضًا. يعرض قسم `GRADUATION_ACHIEVEMENT` النص `achievementText`.
+- يرجع الباك إند `400 DESIGN_OPTION_UNSUPPORTED` إذا اختار المضيف خطًا أو قسمًا أو حقل نص تابعًا لقالب آخر.
+
+1. اقرأ التصميم عبر `GET /api/v1/events/{eventId}/design`. المسودة تبدأ عند `revision: 0` إذا ما انحفظ تصميم سابق.
+2. احفظ الحقول المطلوبة عبر `PATCH /api/v1/events/{eventId}/design`. مثال `{"expectedRevision":0,"heading":"حفل زفاف أحمد وسارة","primaryColor":"#8D6E47","font":"CAIRO","sections":["COVER","WELCOME","EVENT_DETAILS","RSVP"]}`. ترتيب `sections` هو ترتيب العرض، و`COVER` إلزامي. `GALLERY` ممكن تنضاف للتجربة بالمسودة، وتحتاج باقة بتدعم المعرض عند اعتماد الدفع.
+3. عاين المسودة عبر `GET /api/v1/events/{eventId}/design/preview`. رابط المعاينة المؤقت الموجود للدعوات غير المدفوعة يعرض المسودة نفسها بعد حفظها.
+4. أول نشر للدعوة ينشر التصميم المحفوظ عند اعتماد الدفع. لتطبيق تعديل على دعوة منشورة، أرسل `{"expectedRevision":1}` إلى `POST /api/v1/events/{eventId}/design/publish` بعد مراجعة رقم النسخة الفعلي من المعاينة. إذا سبقك تعديل آخر، يرجع `409 DESIGN_REVISION_CONFLICT`.
+
+يرجع رابط الضيف النسخة المنشورة في `event.design`، وتعرض المعاينة المسودة في الحقل نفسه. من أول حفظ يتثبّت إعداد القالب الأساسي لهذه الدعوة. للمناسبات اللي تستخدم المحرّر، احفظ تخصيص التصميم عبر `/design`. تبقى تفاصيل الموعد والموقع في مسار تعديل المناسبة.
+
+### صورة غلاف خاصة
+
+صورة الغلاف متاحة لكل القوالب. يبدأ الداشبورد بـ`GET /api/v1/events/{eventId}/design/cover` لقراءة رقم نسخة الغلاف ورابطي المسودة والنسخة المنشورة. يرسل الملف الخام عبر `PUT /api/v1/events/{eventId}/design/cover?expectedRevision=0` باستخدام رقم النسخة الحالي و`Content-Type` مطابق للملف. الصيغ المدعومة JPEG وPNG وWebP، والحد 5 MiB.
+
+الباك إند يتحقق من صلاحية إدارة المناسبة ويحفظ الصورة تحت مسارها في التخزين. استجابة الرفع ترجع `draftUrl` للمعاينة. يظهر الغلاف أيضًا في `event.coverImageUrl` بمعاينة التصميم ورابط المعاينة المؤقت. عند اعتماد الدفع، يتفعّل الغلاف المحفوظ على رابط الضيف. للمناسبة المنشورة، يُطبّق تعديل الغلاف بشكل مستقل عبر `POST /api/v1/events/{eventId}/design/cover/publish` مع `expectedRevision` من النسخة التي تمت معاينتها.
+
+يستخدم الرفع إعدادات تخزين R2 الحالية ومجال الصور `R2_PUBLIC_DOMAIN`. روابط الصور نفسها تُخدَم من هذا المجال.
+
+### موسيقى الدعوة
+
+مكتبة المشروع تضم معزوفات أصلية للزفاف والخطوبة والتخرّج تحت [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). يقدر الداشبورد يفلتر `GET /api/v1/audio-library` عبر `category=wedding` أو `engagement` أو `graduation`، ويشغّل `previewUrl` مباشرة قبل اختيار المقطع. الاستماع يدعم التقديم داخل المقطع، ولا يحفظ أي تغيير على الدعوة. إذا الـAPI خلف وكيل أو له نطاق عام مختلف، اضبط `PUBLIC_API_ORIGIN` على أصل الـAPI العام، مثل `https://api.example.com`.
+
+- اختر مقطعًا من `GET /api/v1/audio-library` واحفظه عبر `PUT /api/v1/events/{eventId}/design/music` مع `{"expectedRevision":0,"trackId":"<uuid>"}`. أرسل `trackId: null` لاختيار دعوة بلا موسيقى.
+- لرفع ملف خاص، أرسل MP3 خامًا إلى `PUT /api/v1/events/{eventId}/design/music/upload?expectedRevision=0` مع `Content-Type: audio/mpeg`. الحد 8 MiB، والباك إند يحفظ الملف تحت مسار المناسبة باستخدام إعدادات R2 الحالية.
+- استخدم `GET /api/v1/events/{eventId}/design/music` لتشغيل `draftUrl` ومعرفة رقم النسخة الحالي. معاينة التصميم والرابط المؤقت يرجّعوا صوت المسودة في `event.musicUrl`. رابط الضيف يرجّع المقطع المنشور.
+- تُنشر المسودة الأولى عند اعتماد الدفع. لتطبيق تغيير موسيقى على دعوة منشورة، أرسل رقم النسخة التي عاينتها في `expectedRevision` إلى `POST /api/v1/events/{eventId}/design/music/publish`.
+
+### معرض صور الدعوة
+
+المسارات تحت `/api/v1/events/{eventId}/design/gallery` لصاحب المناسبة أو الإدارة.
+
+- `GET /` يعرض المسودة والمعرض المنشور وحدّ الصور ورقم النسخة.
+- `POST /upload?expectedRevision=0` يرفع صورة خام من نوع JPEG أو PNG أو WebP حتى 5 MiB ويضيفها لنهاية المسودة. استبدل الرقم برقم النسخة الحالي.
+- `PUT /order` يستقبل `expectedRevision` و`imageIds` بالترتيب المطلوب. أرسل معرّفات كل صور المسودة مرة واحدة.
+- `DELETE /images/{imageId}?expectedRevision=1` يحذف الصورة من المسودة. `POST /publish` مع `expectedRevision` يطبّق المعرض المعاين على دعوة منشورة.
+
+المسودة قبل الدفع تستوعب 15 صورة للتجربة. Basic لا تشمل نشر المعرض، وVIP تشمل حتى 15 صورة. المناسبات القديمة ذات الصلاحيات السابقة تتابع وفق حدّها الحالي. أول نشر للمعرض يتم مع اعتماد الدفع، ومعاينة الدعوة تعرض ترتيب المسودة. إذا استُخدم محرّر التصميم، فعّل قسم `GALLERY` لإظهاره داخل الدعوة.
+
+## معاينة الدعوة قبل الدفع
+
+| المسار تحت `/api/v1` | الاستخدام |
+| --- | --- |
+| `POST /events/{eventId}/preview` | صاحب المناسبة أو المدير. ينشئ رابطًا مجانيًا لمسودة غير مدفوعة، دون body. يرجع `data.token` و`data.previewPath` و`data.expiresAt`. كل إصدار يستبدل الرابط السابق وتصل صلاحيته إلى 48 ساعة. |
+| `GET /invitation-previews/{token}` | مسار عام للقراءة. يرجع تصميم المسودة الحالي داخل `data.event` مع `data.isPreview=true`. |
+| `DELETE /events/{eventId}/preview` | صاحب المناسبة أو المدير. يبطل الرابط الحالي ويرجع `204`. |
+
+`previewPath` مسار JSON على عنوان خادم الـAPI. يستطيع الفرونت بناء رابط صفحة العرض باستخدام `token` ثم استدعاء هذا المسار لعرض التصميم. كل من معه الرابط يقدر يقرأ تفاصيل المعاينة، بما فيها المكان والصور. استجابة المعاينة لا تحتوي بيانات الضيوف أو الدفعات. رمزها صالح لمسار المعاينة فقط، ولا يقبل في مسارات RSVP أو تسجيل الحضور.
+
+إذا انتهت الصلاحية أو استُبدل الرابط أو أُلغي أو لم تعد المناسبة مسودة غير مدفوعة، يعيد مسار العرض `404`. إصدار رابط لمناسبة غير مؤهلة يعيد `409`. تفاصيل الطلب والاستجابة والصلاحيات في Swagger تحت **Invitation Preview**.
+
+## منسّق المناسبة
+
+صاحب المناسبة يضيف منسّقًا برقم هاتف حساب موجود باستخدام `PUT /api/v1/events/{eventId}/coordinators`. مثال الطلب `{"phoneNumber":"0791234567","permissions":["GUESTS_WRITE","RSVP_READ"]}`. نفس المسار يستبدل الصلاحيات عند إعادة الطلب. يستخدم المضيف `GET` على المسار نفسه لعرض المنسّقين، و`DELETE /api/v1/events/{eventId}/coordinators/{userId}` لسحب الوصول. المنسّق يلاقي تكليفاته في `GET /api/v1/coordinator/events`.
+
+| الصلاحية | ما تتيحه |
+| --- | --- |
+| `GUESTS_READ` | قائمة الضيوف، أرقامهم، حالة الرد، وملخص الحضور. |
+| `GUESTS_WRITE` | إضافة ضيف أو دفعة وتعديل بيانات الضيف والمرافقين المسموح بهم. تشمل قراءة الضيوف. |
+| `GUESTS_DELETE` | حذف الضيف مع إجاباته. تشمل قراءة الضيوف. |
+| `RSVP_READ` | قراءة قائمة الحالة وأسئلة RSVP وإجاباتها وملخصاتها. أرقام الهواتف تحتاج صلاحية قراءة الضيوف. |
+| `RSVP_WRITE` | تسجيل قبول أو اعتذار وإجابات الضيف عبر `PATCH /api/v1/events/{eventId}/guests/{guestId}/rsvp`. تشمل قراءة الردود. |
+
+تعديل الملاحظات المحفوظة أو عدد المرافقين المؤكدين من مسار تعديل الضيف يحتاج `GUESTS_WRITE` و`RSVP_WRITE`. تسجيل الرد يطبّق موعد الإغلاق والأسئلة الإلزامية وحدود الطاولات والمرافقين، ويُسجّل حساب المنسّق في سجل التدقيق. الباك إند يطبّق حد الباقة عند إضافة الضيوف.
+
+روابط الضيوف الخاصة ورموز QR تبقى لصاحب المناسبة أو الإدارة. تأكيد استيراد Excel وإدارة أسئلة RSVP وإعدادات المناسبة والدفع والإرسال والاستقبال تتبع صلاحياتها الحالية.
+
+## فريق الاستقبال وسجل الحضور
+
+يفتح عضو الاستقبال حسابًا بتسجيل الدخول بالهاتف أولًا. يضيف صاحب المناسبة أو المدير الحساب برقم الهاتف. الصلاحية تخص المناسبة المحددة، ويمكن سحبها في أي وقت. كل المسارات التالية تحتاج Bearer JWT ومُوثّقة في Swagger.
+
+| المسار تحت `/api/v1` | الصلاحية والاستخدام |
+| --- | --- |
+| `PUT /events/{eventId}/reception/team` | صاحب المناسبة أو المدير. يقبل `{"phoneNumber":"+962791234567"}` ويعيد العضوية الموجودة إذا تكرر الطلب. |
+| `GET /events/{eventId}/reception/team` | صاحب المناسبة أو المدير. يعيد أعضاء الفريق ومعرّف `userId` لكل عضو. |
+| `DELETE /events/{eventId}/reception/team/{memberId}` | صاحب المناسبة أو المدير. يسحب الصلاحية باستخدام `userId` ويعيد `204`. |
+| `GET /reception/events` | الحساب المسجّل دخوله. يعيد معرّفات وأسماء ومواعيد المناسبات المعيّن عليها في فريق الاستقبال. |
+| `GET /events/{eventId}/tables` | عضو الاستقبال أو صاحب المناسبة أو المدير. يعيد أسماء الطاولات والسعات والإشغال. |
+| `POST /events/{eventId}/check-in` | عضو الاستقبال أو صاحب المناسبة أو المدير. يقبل `{"qrCodeHash":"qr_..."}` ويعيد الضيف وطاولته ووقت أول دخول. |
+| `GET /events/{eventId}/reception/check-ins?page=1&limit=50` | صاحب المناسبة أو المدير. يعيد سجل أول دخول لكل ضيف، من الأحدث إلى الأقدم. |
+
+يعطي تسجيل الحضور المتكرر `alreadyCheckedIn: true` ووقت الدخول الأصلي. يسجل السجل `actorId` و`actorName` عند توفر الاسم و`checkedInAt`. يبدأ السجل من وقت تطبيق الميزة، بينما يظل وقت الدخول السابق متاحًا في استجابة فحص QR. تظل صلاحيات تعديل الطاولات وإدارة الضيوف والدفع منفصلة عن صلاحية الاستقبال.

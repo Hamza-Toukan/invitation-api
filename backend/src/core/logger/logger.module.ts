@@ -1,6 +1,7 @@
 import { LoggerModule } from 'nestjs-pino';
 import type { IncomingMessage } from 'node:http';
 import type { FastifyRequest, FastifyReply } from 'fastify';
+import { redactPreviewUrl } from '../../common/preview-url';
 
 export const AppLoggerModule = LoggerModule.forRoot({
   pinoHttp: {
@@ -40,6 +41,14 @@ export const AppLoggerModule = LoggerModule.forRoot({
       ],
       censor: '[REDACTED]',
     },
+    serializers: {
+      req: (request) => {
+        const url = redactPreviewUrl(request.url ?? '');
+        if (url === request.url) return request;
+        const { params: _params, query: _query, ...rest } = request;
+        return { ...rest, url };
+      },
+    },
     customProps: (req: IncomingMessage) => {
       const fastifyReq = req as unknown as FastifyRequest;
       return {
@@ -57,11 +66,11 @@ export const AppLoggerModule = LoggerModule.forRoot({
     },
     customSuccessMessage: (req: IncomingMessage, res: FastifyReply, responseTime: number) => {
       const fastifyReq = req as unknown as FastifyRequest;
-      return `[${fastifyReq.method}] ${fastifyReq.url} - ${res.statusCode} (${responseTime.toFixed(2)}ms)`;
+      return `[${fastifyReq.method}] ${redactPreviewUrl(fastifyReq.url)} - ${res.statusCode} (${responseTime.toFixed(2)}ms)`;
     },
     customErrorMessage: (req: IncomingMessage, res: FastifyReply, error: Error) => {
       const fastifyReq = req as unknown as FastifyRequest;
-      return `[${fastifyReq.method}] ${fastifyReq.url} - ${res.statusCode} ERROR: ${error.message}`;
+      return `[${fastifyReq.method}] ${redactPreviewUrl(fastifyReq.url)} - ${res.statusCode} ERROR: ${error.message}`;
     },
   },
 });

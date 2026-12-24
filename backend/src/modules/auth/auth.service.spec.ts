@@ -29,6 +29,7 @@ describe('AuthService', () => {
       user: {
         findUnique: jest.fn(),
         create: jest.fn(),
+        update: jest.fn(),
       },
     };
     mockOtpService = {
@@ -85,12 +86,77 @@ describe('AuthService', () => {
         data: {
           phone_number: normalizedPhone,
           role: UserRole.HOST,
+          name: null,
+          email: null,
         },
       });
       expect(response.accessToken).toBe('mock_token_for_new-user-uuid');
       expect(response.refreshToken).toBe('mock_token_for_new-user-uuid');
       expect(response.user.role).toBe(UserRole.HOST);
       expect(response.user.phoneNumber).toBe(normalizedPhone);
+    });
+
+    it('should create a new User with ADMIN role if phone matches designated admin number', async () => {
+      const adminRawPhone = '0799999999';
+      const adminNormalizedPhone = '+962799999999';
+
+      mockOtpService.verifyOtp.mockResolvedValue(true);
+      mockPrismaService.user.findUnique.mockResolvedValue(null);
+      mockPrismaService.user.create.mockResolvedValue({
+        id: 'admin-user-uuid',
+        phone_number: adminNormalizedPhone,
+        email: 'admin@aura-invite.com',
+        name: 'System Administrator',
+        role: UserRole.ADMIN,
+      });
+
+      const response = await authService.verifyOtp({
+        phoneNumber: adminRawPhone,
+        code,
+      });
+
+      expect(mockOtpService.verifyOtp).toHaveBeenCalledWith(adminNormalizedPhone, code);
+      expect(mockPrismaService.user.create).toHaveBeenCalledWith({
+        data: {
+          phone_number: adminNormalizedPhone,
+          role: UserRole.ADMIN,
+          name: 'System Administrator',
+          email: 'admin@aura-invite.com',
+        },
+      });
+      expect(response.user.role).toBe(UserRole.ADMIN);
+    });
+
+    it('should upgrade existing user with HOST role to ADMIN if logging in with admin phone', async () => {
+      const adminRawPhone = '0799999999';
+      const adminNormalizedPhone = '+962799999999';
+
+      mockOtpService.verifyOtp.mockResolvedValue(true);
+      mockPrismaService.user.findUnique.mockResolvedValue({
+        id: 'existing-admin-uuid',
+        phone_number: adminNormalizedPhone,
+        email: null,
+        name: null,
+        role: UserRole.HOST,
+      });
+      mockPrismaService.user.update.mockResolvedValue({
+        id: 'existing-admin-uuid',
+        phone_number: adminNormalizedPhone,
+        email: null,
+        name: null,
+        role: UserRole.ADMIN,
+      });
+
+      const response = await authService.verifyOtp({
+        phoneNumber: adminRawPhone,
+        code,
+      });
+
+      expect(mockPrismaService.user.update).toHaveBeenCalledWith({
+        where: { id: 'existing-admin-uuid' },
+        data: { role: UserRole.ADMIN },
+      });
+      expect(response.user.role).toBe(UserRole.ADMIN);
     });
 
     it('should authenticate existing user without creating a new user record', async () => {

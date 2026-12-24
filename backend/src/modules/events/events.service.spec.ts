@@ -12,13 +12,18 @@ describe('EventsService', () => {
       create: jest.Mock;
       findMany: jest.Mock;
       findUnique: jest.Mock;
+      findUniqueOrThrow: jest.Mock;
       update: jest.Mock;
     };
     eventGallery: {
       create: jest.Mock;
-      findFirst: jest.Mock;
-      delete: jest.Mock;
+      count: jest.Mock;
+      deleteMany: jest.Mock;
     };
+    order: { findFirst: jest.Mock };
+    eventScheduleChange: { create: jest.Mock };
+    $queryRaw: jest.Mock;
+    $transaction: jest.Mock;
   };
   let i18nService: I18nService;
 
@@ -34,13 +39,18 @@ describe('EventsService', () => {
         create: jest.fn(),
         findMany: jest.fn(),
         findUnique: jest.fn(),
+        findUniqueOrThrow: jest.fn(() => mockPrisma.event.findUnique()),
         update: jest.fn(),
       },
       eventGallery: {
         create: jest.fn(),
-        findFirst: jest.fn(),
-        delete: jest.fn(),
+        count: jest.fn().mockResolvedValue(0),
+        deleteMany: jest.fn(),
       },
+      order: { findFirst: jest.fn().mockResolvedValue({ plan_max_guests: null }) },
+      eventScheduleChange: { create: jest.fn().mockResolvedValue({ id: 'change-id' }) },
+      $queryRaw: jest.fn().mockResolvedValue([{ id: mockEventId }]),
+      $transaction: jest.fn((callback) => callback(mockPrisma)),
     };
     i18nService = new I18nService();
     service = new EventsService(
@@ -218,6 +228,32 @@ describe('EventsService', () => {
       );
 
       expect(updated.event_title).toBe('Updated Title');
+      expect(updated.scheduleChangeId).toBeNull();
+      expect(mockPrisma.eventScheduleChange.create).not.toHaveBeenCalled();
+    });
+
+    it('records an actual published schedule change and shifts expiry by the same date difference', async () => {
+      const originalDate = new Date('2027-01-20T18:00:00Z');
+      const newDate = new Date('2027-01-23T18:00:00Z');
+      const original = {
+        id: mockEventId, host_id: mockHostId, status: EventStatus.PUBLISHED,
+        event_date: originalDate, expires_at: new Date('2027-02-03T18:00:00Z'),
+        location_name: 'Old venue', location_coordinates: null,
+      };
+      mockPrisma.event.findUnique.mockResolvedValue(original);
+      mockPrisma.event.update.mockResolvedValue({
+        ...original, event_date: newDate, schedule_revision: 2, event_title: 'Wedding', location_name: 'New venue',
+      });
+      const result = await service.updateEvent(mockEventId, mockHostId, UserRole.HOST, {
+        eventDate: newDate.toISOString(), locationName: 'New venue',
+      });
+      expect(result.scheduleChangeId).toBe('change-id');
+      expect(mockPrisma.event.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({
+        schedule_revision: { increment: 1 }, expires_at: new Date('2027-02-06T18:00:00Z'),
+      }) }));
+      expect(mockPrisma.eventScheduleChange.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({
+        eventId: mockEventId, revision: 2, locationName: 'New venue', dateChanged: true, locationChanged: true,
+      }) }));
     });
   });
 
@@ -226,6 +262,7 @@ describe('EventsService', () => {
       mockPrisma.event.findUnique.mockResolvedValue({
         id: mockEventId,
         host_id: mockHostId,
+        status: EventStatus.DRAFT,
       });
       mockPrisma.eventGallery.create.mockResolvedValue({
         id: 'img-1',
@@ -248,12 +285,9 @@ describe('EventsService', () => {
       mockPrisma.event.findUnique.mockResolvedValue({
         id: mockEventId,
         host_id: mockHostId,
+        status: EventStatus.DRAFT,
       });
-      mockPrisma.eventGallery.findFirst.mockResolvedValue({
-        id: 'img-1',
-        event_id: mockEventId,
-      });
-      mockPrisma.eventGallery.delete.mockResolvedValue({ id: 'img-1' });
+      mockPrisma.eventGallery.deleteMany.mockResolvedValue({ count: 1 });
 
       const res = await service.deleteGalleryImage(
         mockEventId,
@@ -263,8 +297,8 @@ describe('EventsService', () => {
       );
 
       expect(res.success).toBe(true);
-      expect(mockPrisma.eventGallery.delete).toHaveBeenCalledWith({
-        where: { id: 'img-1' },
+      expect(mockPrisma.eventGallery.deleteMany).toHaveBeenCalledWith({
+        where: { id: 'img-1', event_id: mockEventId },
       });
     });
   });

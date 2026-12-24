@@ -1,7 +1,7 @@
 import { Module, Global } from '@nestjs/common';
 import { PrismaModule } from '../../prisma/prisma.module';
 import { NOTIFICATION_PROVIDER_TOKEN } from './notification-provider.interface';
-import { ConsoleNotificationProvider } from './console-notification.provider';
+import { HttpNotificationProvider } from './http-notification.provider';
 import { NotificationService } from './notification.service';
 
 @Global()
@@ -10,7 +10,7 @@ import { NotificationService } from './notification.service';
   providers: [
     {
       provide: NOTIFICATION_PROVIDER_TOKEN,
-      useClass: ConsoleNotificationProvider,
+      useClass: HttpNotificationProvider,
     },
     NotificationService,
   ],

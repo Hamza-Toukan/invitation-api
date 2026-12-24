@@ -2,8 +2,9 @@ import {
   Injectable,
   BadRequestException,
   Logger,
+  ServiceUnavailableException,
 } from '@nestjs/common';
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import * as crypto from 'node:crypto';
 import * as path from 'node:path';
@@ -14,6 +15,8 @@ import {
 } from './dto';
 import { I18nService } from '../../common/i18n/i18n.service';
 import { SupportedLanguage } from '../../common/i18n/i18n.types';
+import { coverImageExtension } from './cover-image';
+import { MUSIC_MIME_TYPE, validateMusicFile } from './music-file';
 
 @Injectable()
 export class MediaService {
@@ -21,6 +24,7 @@ export class MediaService {
   private readonly s3Client: S3Client;
   private readonly bucketName: string;
   private readonly publicDomain: string;
+  private readonly eventStorageConfigured: boolean;
 
   constructor(private readonly i18n: I18nService) {
     const accountId = process.env.R2_ACCOUNT_ID ?? '';
@@ -39,6 +43,7 @@ export class MediaService {
       (accountId
         ? `https://${accountId}.r2.cloudflarestorage.com`
         : undefined);
+    this.eventStorageConfigured = !!(endpoint && rawDomain && process.env.R2_ACCESS_KEY_ID && process.env.R2_SECRET_ACCESS_KEY);
 
     this.s3Client = new S3Client({
       region: 'auto',
@@ -48,6 +53,43 @@ export class MediaService {
         secretAccessKey,
       },
     });
+  }
+
+  async uploadInvitationCover(eventId: string, body: Buffer, mimeType?: string) {
+    const { extension, contentType } = coverImageExtension(body, mimeType);
+    return this.storeEventMedia(eventId, 'covers', body, contentType, extension);
+  }
+
+  async uploadInvitationGalleryImage(eventId: string, body: Buffer, mimeType?: string) {
+    const { extension, contentType } = coverImageExtension(body, mimeType, 'gallery');
+    return this.storeEventMedia(eventId, 'gallery', body, contentType, extension);
+  }
+
+  async uploadInvitationMusic(eventId: string, body: Buffer, mimeType?: string) {
+    validateMusicFile(body, mimeType);
+    return this.storeEventMedia(eventId, 'music', body, MUSIC_MIME_TYPE, 'mp3');
+  }
+
+  private async storeEventMedia(eventId: string, folder: 'covers' | 'music' | 'gallery', body: Buffer, contentType: string, extension: string) {
+    if (!this.eventStorageConfigured) throw new ServiceUnavailableException('Invitation media storage is not configured');
+    const key = `events/${eventId}/${folder}/${crypto.randomUUID()}.${extension}`;
+    try {
+      await this.s3Client.send(new PutObjectCommand({
+        Bucket: this.bucketName, Key: key, Body: body, ContentType: contentType, ContentLength: body.length,
+      }));
+    } catch {
+      this.logger.error('Could not store invitation media');
+      throw new ServiceUnavailableException('Unable to upload invitation media');
+    }
+    return { key, url: `https://${this.publicDomain}/${key}` };
+  }
+
+  async discardEventMedia(key: string) {
+    try {
+      await this.s3Client.send(new DeleteObjectCommand({ Bucket: this.bucketName, Key: key }));
+    } catch {
+      this.logger.warn('Could not discard unused invitation media');
+    }
   }
 
   /**

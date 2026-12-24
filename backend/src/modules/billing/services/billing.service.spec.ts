@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { EventStatus, OrderStatus, DiscountType } from '@prisma/client';
+import { EventStatus, OrderStatus, DiscountType, Prisma } from '@prisma/client';
 import { BillingService } from './billing.service';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CacheService } from '../../../core/cache/cache.service';
@@ -24,11 +24,17 @@ describe('BillingService', () => {
       findMany: jest.Mock;
       findUnique: jest.Mock;
       update: jest.Mock;
+      findFirst: jest.Mock;
     };
     manualPaymentVerification: {
       upsert: jest.Mock;
       update: jest.Mock;
     };
+    guest: { count: jest.Mock };
+    eventGallery: { count: jest.Mock };
+    eventTable: { count: jest.Mock };
+    invitationDesign: { findUnique: jest.Mock; update: jest.Mock };
+    $queryRaw: jest.Mock;
     $transaction: jest.Mock;
   };
   let mockCacheService: {
@@ -59,12 +65,18 @@ describe('BillingService', () => {
         findMany: jest.fn(),
         findUnique: jest.fn(),
         update: jest.fn(),
+        findFirst: jest.fn().mockResolvedValue(null),
       },
       manualPaymentVerification: {
         upsert: jest.fn(),
         update: jest.fn(),
       },
-      $transaction: jest.fn(),
+      guest: { count: jest.fn().mockResolvedValue(0) },
+      eventGallery: { count: jest.fn().mockResolvedValue(0) },
+      eventTable: { count: jest.fn().mockResolvedValue(0) },
+      invitationDesign: { findUnique: jest.fn().mockResolvedValue(null), update: jest.fn() },
+      $queryRaw: jest.fn().mockResolvedValue([{ id: eventId }]),
+      $transaction: jest.fn((callback) => callback(mockPrisma)),
     };
 
     mockCacheService = {
@@ -178,6 +190,13 @@ describe('BillingService', () => {
   });
 
   describe('createOrder', () => {
+    it('rejects another pending order for the event', async () => {
+      mockPrisma.event.findUnique.mockResolvedValue({ id: eventId, host_id: userId, status: EventStatus.DRAFT });
+      mockPrisma.order.findFirst.mockResolvedValue({ id: orderId });
+      await expect(service.createOrder(userId, { eventId, planId })).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.order.create).not.toHaveBeenCalled();
+    });
+
     it('should throw ForbiddenException if user does not own event', async () => {
       mockPrisma.event.findUnique.mockResolvedValue({
         id: eventId,
@@ -214,6 +233,8 @@ describe('BillingService', () => {
         price: 35.0,
         currency: 'JOD',
         is_active: true,
+        max_guests: 500,
+        capabilities: ['PHOTO_GALLERY'],
       });
 
       mockPrisma.order.create.mockResolvedValue({
@@ -229,12 +250,34 @@ describe('BillingService', () => {
         data: expect.objectContaining({
           event_id: eventId,
           user_id: userId,
+          pricing_plan_id: planId,
+          plan_max_guests: 500,
+          plan_capabilities: ['PHOTO_GALLERY'],
           amount: 35.0,
           currency: 'JOD',
           status: OrderStatus.PENDING,
         }),
         include: expect.any(Object),
       });
+    });
+
+    it('rejects a draft above the selected guest limit or with an unsupported gallery', async () => {
+      mockPrisma.event.findUnique.mockResolvedValue({ id: eventId, host_id: userId, status: EventStatus.DRAFT });
+      mockPrisma.pricingPlan.findUnique.mockResolvedValue({ id: planId, is_active: true, price: 10, max_guests: 150, capabilities: [] });
+      mockPrisma.guest.count.mockResolvedValueOnce(151).mockResolvedValueOnce(150);
+      mockPrisma.eventGallery.count.mockResolvedValueOnce(1);
+
+      await expect(service.createOrder(userId, { eventId, planId })).rejects.toThrow('allows 150 guest invitations');
+      await expect(service.createOrder(userId, { eventId, planId })).rejects.toThrow('allows 0 gallery images');
+      expect(mockPrisma.order.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects a Basic checkout when the editor selected Gallery without any photos', async () => {
+      mockPrisma.event.findUnique.mockResolvedValue({ id: eventId, host_id: userId, status: EventStatus.DRAFT });
+      mockPrisma.pricingPlan.findUnique.mockResolvedValue({ id: planId, is_active: true, price: 15, max_guests: 150, capabilities: [] });
+      mockPrisma.invitationDesign.findUnique.mockResolvedValue({ draftConfig: { sections: ['COVER', 'GALLERY'] } });
+      await expect(service.createOrder(userId, { eventId, planId })).rejects.toThrow('gallery section');
+      expect(mockPrisma.order.create).not.toHaveBeenCalled();
     });
   });
 
@@ -244,6 +287,7 @@ describe('BillingService', () => {
         id: orderId,
         event_id: eventId,
         status: OrderStatus.PENDING,
+        plan_max_guests: null,
         transaction_reference: 'COUPON:SAVE20',
         manualVerification: { order_id: orderId },
         event: {
@@ -256,13 +300,31 @@ describe('BillingService', () => {
       };
 
       mockPrisma.order.findUnique.mockResolvedValue(mockOrder);
+      const draftConfig = { schemaVersion: 1, heading: 'Wedding', sections: ['COVER'] };
+      mockPrisma.invitationDesign.findUnique.mockResolvedValue({ revision: 2, draftConfig });
 
       mockPrisma.$transaction.mockImplementation(async (callback: (tx: unknown) => Promise<unknown>) => {
         const tx = {
-          order: { update: jest.fn().mockResolvedValue({ ...mockOrder, status: OrderStatus.COMPLETED }) },
+          $queryRaw: mockPrisma.$queryRaw,
+          invitationDesign: mockPrisma.invitationDesign,
+          eventGallery: { findMany: jest.fn().mockResolvedValue([{ id: 'photo', image_url: 'https://cdn.example/photo.png', display_order: 0 }]) },
+          order: {
+            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+            findUniqueOrThrow: jest.fn().mockResolvedValue({ ...mockOrder, status: OrderStatus.COMPLETED }),
+          },
           manualPaymentVerification: { update: jest.fn() },
-          coupon: { updateMany: jest.fn() },
-          event: { update: jest.fn().mockResolvedValue({ ...mockOrder.event, status: EventStatus.PUBLISHED, slug: 'wedding-slug' }) },
+          coupon: {
+            findUnique: jest.fn().mockResolvedValue({ id: 'coupon-1', is_active: true, expires_at: null, max_uses: null }),
+            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          },
+          event: {
+            updateManyAndReturn: jest.fn().mockResolvedValue([{
+              cover_draft_url: 'https://cdn.example/cover.png', cover_revision: 1,
+              music_draft_url: 'https://cdn.example/track.mp3', music_revision: 2,
+              gallery_revision: 3,
+            }]),
+            update: jest.fn().mockResolvedValue({ ...mockOrder.event, status: EventStatus.PUBLISHED, slug: 'wedding-slug' }),
+          },
         };
         return callback(tx);
       });
@@ -271,7 +333,53 @@ describe('BillingService', () => {
 
       expect(result.order.status).toBe(OrderStatus.COMPLETED);
       expect(result.event?.status).toBe(EventStatus.PUBLISHED);
+      expect(mockPrisma.invitationDesign.update).toHaveBeenCalledWith({
+        where: { eventId }, data: { publishedRevision: 2, publishedConfig: draftConfig },
+      });
       expect(mockCacheService.invalidatePrefix).toHaveBeenCalled();
+    });
+  });
+
+  describe('event upgrades', () => {
+    const vipPlanId = '55555555-5555-5555-5555-555555555555';
+    const basicOrder = {
+      id: orderId, pricing_plan_id: planId, plan_max_guests: 150, plan_capabilities: [],
+      currency: 'JOD', amount: new Prisma.Decimal('12.25'), pricingPlan: { slug: 'basic-tier' }, upgradeFrom: null,
+    };
+
+    beforeEach(() => {
+      mockPrisma.event.findUnique.mockResolvedValue({ id: eventId, host_id: userId, status: EventStatus.PUBLISHED });
+      mockPrisma.order.findFirst.mockImplementation(({ where }) => where.status === OrderStatus.COMPLETED ? basicOrder : null);
+      mockPrisma.pricingPlan.findUnique.mockResolvedValue({
+        id: vipPlanId, is_active: true, currency: 'JOD', price: new Prisma.Decimal('35.00'),
+        max_guests: 500, capabilities: ['PHOTO_GALLERY'],
+      });
+    });
+
+    it('quotes the exact difference after the Basic discount and rejects a stale amount', async () => {
+      await expect(service.getEventUpgrade(eventId, userId)).resolves.toMatchObject({
+        status: 'AVAILABLE', basicPaid: '12.25', vipPrice: '35.00', amountDue: '22.75', targetPlanId: vipPlanId,
+      });
+      await expect(service.createEventUpgrade(eventId, userId, '20.00')).rejects.toMatchObject({
+        response: expect.objectContaining({ error: 'UPGRADE_PRICE_CHANGED' }),
+      });
+      expect(mockPrisma.order.create).not.toHaveBeenCalled();
+    });
+
+    it('activates a zero-difference upgrade with the VIP snapshot', async () => {
+      mockPrisma.pricingPlan.findUnique.mockResolvedValue({
+        id: vipPlanId, is_active: true, currency: 'JOD', price: new Prisma.Decimal('10'),
+        max_guests: 500, capabilities: ['PHOTO_GALLERY'],
+      });
+      mockPrisma.order.create.mockResolvedValue({ id: 'upgrade-id', status: 'COMPLETED' });
+      await expect(service.createEventUpgrade(eventId, userId, '0.00')).resolves.toMatchObject({
+        status: 'COMPLETED', orderId: 'upgrade-id', amountDue: '0.00',
+      });
+      expect(mockPrisma.order.create).toHaveBeenCalledWith({ data: expect.objectContaining({
+        upgrade_from_order_id: orderId, pricing_plan_id: vipPlanId, plan_max_guests: 500,
+        status: OrderStatus.COMPLETED,
+      }) });
+      expect(mockPrisma.event.update).not.toHaveBeenCalled();
     });
   });
 });

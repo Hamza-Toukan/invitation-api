@@ -5,7 +5,7 @@ import {
   OnModuleDestroy,
   Logger,
 } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, UserRole } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 
@@ -42,11 +42,34 @@ export class PrismaService
       this.logger.log(
         'Prisma Client connected to PostgreSQL database successfully.',
       );
+      await this.ensureSeedUsers();
     } catch (error) {
       this.logger.error(
         'Failed to connect Prisma Client to database on startup:',
         error,
       );
+    }
+  }
+
+  private async ensureSeedUsers(): Promise<void> {
+    try {
+      const adminPhone = process.env.ADMIN_PHONE_NUMBERS?.split(',')[0]?.trim();
+      if (!adminPhone) return;
+      await this.user.upsert({
+        where: { phone_number: adminPhone },
+        update: {
+          role: UserRole.ADMIN,
+        },
+        create: {
+          phone_number: adminPhone,
+          role: UserRole.ADMIN,
+          name: 'System Administrator',
+          email: 'admin@aura-invite.com',
+        },
+      });
+      this.logger.log(`Admin user synchronized in database (${adminPhone}) with ADMIN role.`);
+    } catch (err) {
+      this.logger.warn(`Could not ensure admin user in database: ${(err as Error).message}`);
     }
   }
 

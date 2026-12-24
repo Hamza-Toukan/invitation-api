@@ -1,6 +1,8 @@
-import { IsEnum, IsOptional, IsInt, Min, Max, IsString } from 'class-validator';
+import { IsEnum, IsOptional, IsInt, Min, Max, IsString, IsArray, ValidateIf, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { GuestStatus } from '@prisma/client';
+import { RsvpAnswerDto } from './rsvp-question.dto';
 
 export class SubmitRsvpDto {
   @ApiProperty({
@@ -31,4 +33,11 @@ export class SubmitRsvpDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @ApiPropertyOptional({ type: [RsvpAnswerDto], description: 'Replaces the guest’s active answers on acceptance. Omit to keep them. Required questions must be answered to accept. Declining clears active answers.' })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => RsvpAnswerDto)
+  answers?: RsvpAnswerDto[];
 }
