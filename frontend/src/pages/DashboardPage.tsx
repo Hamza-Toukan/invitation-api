@@ -266,6 +266,7 @@ export function DashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
+  const [showCreateDraft, setShowCreateDraft] = useState(false);
   const [notice, setNotice] = useState<{
     message: string;
     error?: boolean;
@@ -935,7 +936,35 @@ export function DashboardPage() {
                 ? 'أنشئ مسودة لتبدأ بتعديل دعوتك.'
                 : 'Create a draft to start editing your invitation.'}
             </p>
-            <CreateDraftForm />
+            {showCreateDraft ? (
+              <div className="grid gap-3">
+                <CreateDraftForm />
+                <button
+                  type="button"
+                  onClick={() => setShowCreateDraft(false)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--taupe)',
+                    fontSize: '0.88rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    textDecoration: 'underline',
+                    justifySelf: 'center',
+                  }}
+                >
+                  {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="workspace-action"
+                onClick={() => setShowCreateDraft(true)}
+              >
+                {lang === 'ar' ? 'إنشاء مسودة جديدة' : 'Create new draft'}
+              </button>
+            )}
           </div>
         ) : null}
         {event && !isLoading && !loadError && (

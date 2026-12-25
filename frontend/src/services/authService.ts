@@ -1,4 +1,5 @@
-import { authApi } from './api/auth.api';
+import { authApi, type UpdateProfileDto } from './api/auth.api';
+import { saveStoredAuth } from './api/client';
 import type { AuthTokens, UserProfile } from './types';
 
 const PRIMARY_STORAGE_KEY = 'mira.auth';
@@ -6,7 +7,9 @@ const LEGACY_STORAGE_KEY = 'invite-studio.auth';
 
 export function getStoredAuth(): AuthTokens | null {
   try {
-    const raw = localStorage.getItem(PRIMARY_STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+    const raw =
+      localStorage.getItem(PRIMARY_STORAGE_KEY) ||
+      localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed) return null;
@@ -28,18 +31,49 @@ export function getStoredAuth(): AuthTokens | null {
 
 export const authService = {
   /**
-   * Send verification code via real backend authApi
+   * Send login verification code via real backend authApi
    */
-  async sendOtp(phoneNumber: string): Promise<{ success: boolean; message: string; expiresInSeconds: number }> {
+  async sendOtp(
+    phoneNumber: string,
+  ): Promise<{ success: boolean; message: string; expiresInSeconds: number }> {
     return authApi.sendOtp(phoneNumber);
   },
 
   /**
-   * Verify verification code via real backend authApi
+   * Verify login verification code via real backend authApi
    * Tokens are guaranteed to be stored before returning
    */
   async verifyOtp(phoneNumber: string, code: string): Promise<AuthTokens> {
     return authApi.verifyOtp(phoneNumber, code);
+  },
+
+  /**
+   * Send signup verification code via real backend authApi
+   */
+  async sendSignupOtp(
+    phoneNumber: string,
+  ): Promise<{ success: boolean; message: string; expiresInSeconds: number }> {
+    return authApi.sendSignupOtp(phoneNumber);
+  },
+
+  /**
+   * Verify signup verification code via real backend authApi
+   * Tokens are guaranteed to be stored before returning
+   */
+  async verifySignupOtp(phoneNumber: string, code: string): Promise<AuthTokens> {
+    return authApi.verifySignupOtp(phoneNumber, code);
+  },
+
+  /**
+   * Update authenticated user's profile and keep stored session in sync
+   */
+  async updateProfile(dto: UpdateProfileDto): Promise<UserProfile> {
+    const updatedUser = await authApi.updateProfile(dto);
+    const stored = getStoredAuth();
+    if (stored) {
+      saveStoredAuth({ ...stored, user: updatedUser });
+    }
+    return updatedUser;
   },
 
   getCurrentUser(): UserProfile | null {

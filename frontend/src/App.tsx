@@ -10,6 +10,9 @@ import { PageErrorBoundary } from './components/PageErrorBoundary';
 const LoginPage = lazy(() =>
   import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })),
 );
+const SignupPage = lazy(() =>
+  import('./pages/SignupPage').then((m) => ({ default: m.SignupPage })),
+);
 const TemplatesPage = lazy(() =>
   import('./pages/TemplatesPage').then((m) => ({ default: m.TemplatesPage })),
 );
@@ -73,6 +76,7 @@ function AppRoutes() {
           <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/signup" element={<SignupPage />} />
             <Route path="/templates" element={<TemplatesPage />} />
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/invite/:token" element={<InvitationPage />} />

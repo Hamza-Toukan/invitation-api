@@ -1,8 +1,9 @@
 import { useState, useEffect, useId, useRef, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useLang } from '../i18n/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/authService';
+import { ApiError } from '../services/api/client';
 import { Botanical } from '../components/Botanical';
 import { BrandLogo } from '../components/BrandLogo';
 import { Btn } from '../components/Btn';
@@ -11,6 +12,11 @@ import '../styles/journeys.css';
 import { WHATSAPP_URL } from '../config/brand';
 
 const INSTAGRAM = 'https://instagram.com/[INSTAGRAM_HANDLE]';
+
+interface AuthFormError {
+  message: string;
+  showSignupLink?: boolean;
+}
 
 const ArrowIcon = () => (
   <svg
@@ -150,7 +156,11 @@ export function LoginPage() {
   const isAr = lang === 'ar';
   const { sendOtp, verifyOtp } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const uid = useId();
+
+  const initialPhone =
+    (location.state as { phone?: string } | null)?.phone ?? '';
 
   const phoneId = `${uid}-phone`;
   const codeId = `${uid}-code`;
@@ -158,12 +168,11 @@ export function LoginPage() {
   const codeRef = useRef<HTMLInputElement>(null);
 
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
-  const [phone, setPhone] = useState('');
-  const [demoSelected, setDemoSelected] = useState(false);
+  const [phone, setPhone] = useState(initialPhone);
   const [code, setCode] = useState('');
   const [cooldown, setCooldown] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AuthFormError | null>(null);
 
   useEffect(() => {
     document.title = t.login.metaTitle;
@@ -179,24 +188,56 @@ export function LoginPage() {
     return () => clearInterval(timer);
   }, [cooldown]);
 
+  const mapLoginError = (err: unknown, currentStep: 'phone' | 'otp'): AuthFormError => {
+    if (err instanceof ApiError) {
+      switch (err.statusCode) {
+        case 404:
+          return {
+            message: t.login.errors.notRegistered,
+            showSignupLink: true,
+          };
+        case 400:
+          return {
+            message:
+              currentStep === 'phone'
+                ? err.message || t.login.errors.phoneInvalid
+                : t.login.errors.invalidOrExpiredCode,
+          };
+        case 429:
+          return { message: t.login.errors.rateLimited };
+        case 503:
+          return { message: t.login.errors.deliveryUnavailable };
+        default:
+          return { message: err.message || t.login.errors.unknown };
+      }
+    }
+    return {
+      message:
+        err instanceof Error && err.message
+          ? err.message
+          : t.login.errors.unknown,
+    };
+  };
+
+  const cleanPhone = phone.trim().replace(/[\s-]/g, '');
+
   const handleSendCode = async (e?: FormEvent) => {
     if (e) e.preventDefault();
     setError(null);
 
-    const clean = phone.trim().replace(/[\s-]/g, '');
-    if (!clean) {
-      setError(t.login.errors.phoneRequired);
+    if (!cleanPhone) {
+      setError({ message: t.login.errors.phoneRequired });
       return;
     }
 
     setLoading(true);
     try {
-      await sendOtp(clean);
+      const res = await sendOtp(cleanPhone);
       setStep('otp');
-      setCooldown(60);
-      setCode(demoSelected ? '123456' : '');
-    } catch (err: any) {
-      setError(err?.message || t.login.errors.unknown);
+      setCooldown(Math.min(res?.expiresInSeconds || 60, 60));
+      setCode('');
+    } catch (err: unknown) {
+      setError(mapLoginError(err, 'phone'));
     } finally {
       setLoading(false);
     }
@@ -207,13 +248,12 @@ export function LoginPage() {
     setError(null);
 
     if (!code || code.length !== 6) {
-      setError(t.login.errors.codeInvalid);
+      setError({ message: t.login.errors.codeInvalid });
       return;
     }
 
     setLoading(true);
     try {
-      const cleanPhone = phone.trim().replace(/[\s-]/g, '');
       const user = await verifyOtp(cleanPhone, code.trim());
       const role = user?.role || authService.getCurrentUser()?.role;
 
@@ -222,21 +262,11 @@ export function LoginPage() {
       } else {
         navigate('/dashboard', { replace: true });
       }
-    } catch (err: any) {
-      setError(err?.message || t.login.errors.invalidCredentials);
+    } catch (err: unknown) {
+      setError(mapLoginError(err, 'otp'));
     } finally {
       setLoading(false);
     }
-  };
-
-  const setDemoAccount = (demoPhone: string) => {
-    setPhone(demoPhone);
-    setDemoSelected(true);
-    setError(null);
-    if (step === 'otp') {
-      setCode('123456');
-    }
-    inputRef.current?.focus();
   };
 
   return (
@@ -295,52 +325,6 @@ export function LoginPage() {
               </li>
             </ol>
 
-            {/* Quick Demo Credentials Bar */}
-            <details className="journey-demo">
-              <summary>
-                {isAr
-                  ? 'استكشف المنصة بحساب تجريبي'
-                  : 'Explore with a demo account'}
-              </summary>
-              <span style={{ fontWeight: 600, color: 'var(--rose-gold-deep)' }}>
-                ⚡ {t.login.demoHint}
-              </span>
-              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => setDemoAccount('0791234567')}
-                  style={{
-                    border: '1px solid var(--border-soft)',
-                    background: 'var(--ivory)',
-                    borderRadius: 'var(--radius-pill)',
-                    padding: '0.2rem 0.65rem',
-                    fontSize: '0.8rem',
-                    color: 'var(--cocoa)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  👤 Host (0791234567)
-                </button>
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => setDemoAccount('0799999999')}
-                  style={{
-                    border: '1px solid var(--border-soft)',
-                    background: 'var(--ivory)',
-                    borderRadius: 'var(--radius-pill)',
-                    padding: '0.2rem 0.65rem',
-                    fontSize: '0.8rem',
-                    color: 'var(--cocoa)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  🛡️ Admin (0799999999)
-                </button>
-              </div>
-            </details>
-
             {error && (
               <p
                 id={`${uid}-error`}
@@ -348,7 +332,16 @@ export function LoginPage() {
                 role="alert"
                 style={{ marginBottom: '1.25rem' }}
               >
-                {error}
+                {error.message}
+                {error.showSignupLink && (
+                  <Link
+                    to="/signup"
+                    state={{ phone: cleanPhone }}
+                    className="login-form__alert-cta"
+                  >
+                    {t.login.errors.notRegisteredCta}
+                  </Link>
+                )}
               </p>
             )}
 
@@ -384,7 +377,6 @@ export function LoginPage() {
                       dir="ltr"
                       onChange={(e) => {
                         setPhone(e.target.value);
-                        setDemoSelected(false);
                         setError(null);
                       }}
                       disabled={loading}
@@ -570,7 +562,14 @@ export function LoginPage() {
               </form>
             )}
 
-            <p className="login-form__help" style={{ marginTop: '2rem' }}>
+            <p className="login-form__switch">
+              {t.login.noAccountPrompt}{' '}
+              <Link to="/signup" state={cleanPhone ? { phone: cleanPhone } : undefined}>
+                {t.login.createAccountCta}
+              </Link>
+            </p>
+
+            <p className="login-form__help" style={{ marginTop: '1.25rem' }}>
               {t.login.help.prompt}{' '}
               <a
                 className="login-form__help-link"

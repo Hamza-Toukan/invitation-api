@@ -160,6 +160,9 @@ export function Header() {
           <Btn to="/login" variant="ghost" className="header__login">
             {t.nav.login}
           </Btn>
+          <Btn to="/signup" variant="secondary" className="header__login">
+            {t.nav.signup}
+          </Btn>
           <Btn
             href={WHATSAPP}
             target="_blank"
@@ -227,6 +230,9 @@ export function Header() {
         <div className="mobile-menu__actions">
           <Btn to="/login" variant="secondary" size="lg">
             {t.nav.login}
+          </Btn>
+          <Btn to="/signup" variant="secondary" size="lg" onClick={() => setMenuOpen(false)}>
+            {t.nav.signup}
           </Btn>
           <Btn
             href={WHATSAPP}
