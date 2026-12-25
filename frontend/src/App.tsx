@@ -48,6 +48,11 @@ const AdminMessagesPage = lazy(() =>
     default: m.AdminMessagesPage,
   })),
 );
+const AdminMediaPage = lazy(() =>
+  import('./pages/admin/AdminMediaPage').then((m) => ({
+    default: m.AdminMediaPage,
+  })),
+);
 
 function LoadingFallback() {
   const { lang } = useLang();
@@ -92,6 +97,7 @@ function AppRoutes() {
               <Route path="/admin/clients" element={<AdminClientsPage />} />
               <Route path="/admin/guests" element={<AdminGuestsPage />} />
               <Route path="/admin/messages" element={<AdminMessagesPage />} />
+              <Route path="/admin/media" element={<AdminMediaPage />} />
             </Route>
             <Route path="*" element={<NotFoundPage />} />
           </Routes>

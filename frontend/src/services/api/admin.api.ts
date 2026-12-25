@@ -1,4 +1,37 @@
-import { apiClient } from './client';
+import { apiClient, unwrapData } from './client';
+
+export type TemplateMediaKind = 'TEMPLATE_IMAGE' | 'COVER_IMAGE' | 'MUSIC';
+
+export interface TemplateMediaAsset {
+  id: string;
+  kind: TemplateMediaKind;
+  label: string;
+  mimeType: string;
+  sizeBytes: number;
+  url: string;
+  createdAt: string;
+}
+
+export interface TemplateMediaPage {
+  items: TemplateMediaAsset[];
+  page: number;
+  limit: number;
+  total: number;
+  hasMore: boolean;
+}
+
+export interface TemplateMediaLinks {
+  templateId: string;
+  previewAsset: TemplateMediaAsset | null;
+  coverAsset: TemplateMediaAsset | null;
+  musicAsset: TemplateMediaAsset | null;
+}
+
+export interface UpdateTemplateMediaDto {
+  previewAssetId?: string | null;
+  coverAssetId?: string | null;
+  musicAssetId?: string | null;
+}
 
 export interface AdminUser {
   id: string;
@@ -341,5 +374,62 @@ export const adminApi = {
         }));
       }
     }
+  },
+
+  /**
+   * Browse the central admin media library
+   */
+  listMedia: async (params?: {
+    kind?: TemplateMediaKind;
+    page?: number;
+    limit?: number;
+  }): Promise<TemplateMediaPage> => {
+    const query = new URLSearchParams();
+    if (params?.kind) query.append('kind', params.kind);
+    if (params?.page) query.append('page', String(params.page));
+    if (params?.limit) query.append('limit', String(params.limit));
+    const qs = query.toString() ? `?${query.toString()}` : '';
+    const res = await apiClient.get(`/admin/media${qs}`);
+    return unwrapData<TemplateMediaPage>(res);
+  },
+
+  /**
+   * Upload a reusable template media asset (raw binary body)
+   */
+  uploadMedia: async (
+    kind: TemplateMediaKind,
+    label: string,
+    file: File,
+  ): Promise<TemplateMediaAsset> => {
+    const query = new URLSearchParams({
+      kind,
+      label: label.trim(),
+    });
+    const res = await apiClient.uploadRaw(`/admin/media?${query.toString()}`, file, 'POST');
+    return unwrapData<TemplateMediaAsset>(res);
+  },
+
+  /**
+   * Read the media assets currently linked to a template
+   */
+  getTemplateMedia: async (templateId: string): Promise<TemplateMediaLinks> => {
+    const res = await apiClient.get(
+      `/admin/templates/${encodeURIComponent(templateId)}/media`,
+    );
+    return unwrapData<TemplateMediaLinks>(res);
+  },
+
+  /**
+   * Link or unlink media slots on a template (null unlinks a slot)
+   */
+  updateTemplateMedia: async (
+    templateId: string,
+    dto: UpdateTemplateMediaDto,
+  ): Promise<TemplateMediaLinks> => {
+    const res = await apiClient.patch(
+      `/admin/templates/${encodeURIComponent(templateId)}/media`,
+      dto,
+    );
+    return unwrapData<TemplateMediaLinks>(res);
   },
 };
