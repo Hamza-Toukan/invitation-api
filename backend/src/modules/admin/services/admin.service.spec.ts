@@ -1,5 +1,5 @@
-import { NotFoundException, BadRequestException } from '@nestjs/common';
-import { OrderStatus, EventStatus } from '@prisma/client';
+import { NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { OrderStatus, EventStatus, Prisma, UserRole } from '@prisma/client';
 import { AdminService } from './admin.service';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { BillingService } from '../../billing/services/billing.service';
@@ -171,6 +171,62 @@ describe('AdminService', () => {
       expect(stats.guests.accepted).toBe(75);
       expect(stats.guests.rsvpConfirmationRate).toBe('75%');
       expect(stats.verifications.pendingCliqOrders).toBe(4);
+    });
+  });
+
+  describe('updateUserRole', () => {
+    const userId = 'target-user';
+    const user = { findUnique: jest.fn(), count: jest.fn(), update: jest.fn() };
+
+    beforeEach(() => {
+      jest.resetAllMocks();
+      mockPrisma.$transaction.mockImplementation(callback => callback({ user, auditLog: mockPrisma.auditLog }));
+    });
+
+    it('checks the acting account role inside the transaction', async () => {
+      user.findUnique.mockResolvedValue({ role: UserRole.ADMIN });
+      await expect(service.updateUserRole(adminId, userId, UserRole.SUPER_ADMIN)).rejects.toThrow(ForbiddenException);
+      expect(user.update).not.toHaveBeenCalled();
+      expect(mockPrisma.auditLog.create).not.toHaveBeenCalled();
+    });
+
+    it('blocks demoting the last super admin without updating the role or audit', async () => {
+      user.findUnique.mockResolvedValueOnce({ role: UserRole.SUPER_ADMIN })
+        .mockResolvedValueOnce({ id: adminId, role: UserRole.SUPER_ADMIN });
+      user.count.mockResolvedValue(1);
+
+      await expect(service.updateUserRole(adminId, adminId, UserRole.ADMIN)).rejects.toMatchObject({
+        response: expect.objectContaining({ error: 'LAST_SUPER_ADMIN_REQUIRED' }),
+      });
+      expect(user.update).not.toHaveBeenCalled();
+      expect(mockPrisma.auditLog.create).not.toHaveBeenCalled();
+      expect(mockPrisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      });
+    });
+
+    it('allows demotion with another super admin and records the change', async () => {
+      user.findUnique.mockResolvedValueOnce({ role: UserRole.SUPER_ADMIN })
+        .mockResolvedValueOnce({ id: userId, role: UserRole.SUPER_ADMIN });
+      user.count.mockResolvedValue(2);
+      user.update.mockResolvedValue({ id: userId, role: UserRole.HOST });
+
+      await expect(service.updateUserRole(adminId, userId, UserRole.HOST))
+        .resolves.toEqual({ id: userId, role: UserRole.HOST });
+      expect(mockPrisma.auditLog.create).toHaveBeenCalledWith({ data: {
+        actor_id: adminId, action: 'USER_ROLE_UPDATED', entity_type: 'USER', entity_id: userId,
+        old_values: { role: UserRole.SUPER_ADMIN }, new_values: { role: UserRole.HOST },
+      } });
+    });
+
+    it('reports a serialization conflict without falling back to an unguarded update', async () => {
+      mockPrisma.$transaction.mockRejectedValue(new Prisma.PrismaClientKnownRequestError('Concurrent role change', {
+        code: 'P2034', clientVersion: 'test',
+      }));
+      await expect(service.updateUserRole(adminId, userId, UserRole.HOST)).rejects.toMatchObject({
+        response: expect.objectContaining({ error: 'USER_ROLE_UPDATE_CONFLICT' }),
+      });
+      expect(user.update).not.toHaveBeenCalled();
     });
   });
 });

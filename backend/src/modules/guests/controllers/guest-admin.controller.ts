@@ -33,7 +33,9 @@ import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import type { JwtPayload } from '../../auth/interfaces/jwt-payload.interface';
 import { BypassTransform } from '../../../core/interceptors/bypass-transform.decorator';
 import { GuestsService } from '../services/guests.service';
+import { GuestFollowUpService } from '../services/guest-follow-up.service';
 import { ConfirmGuestImportDto, GuestImportPreviewDto } from '../dto/guest-import.dto';
+import { GuestFollowUpDto, QueryGuestFollowUpDto } from '../dto/guest-follow-up.dto';
 import {
   CreateGuestDto,
   BatchCreateGuestsDto,
@@ -43,7 +45,7 @@ import {
   UpdatedGuestDto,
 } from '../dto';
 
-function ApiGuestImportResult(status: number, model: Type<unknown>) {
+function ApiGuestResult(status: number, model: Type<unknown>) {
   return applyDecorators(ApiExtraModels(model), ApiResponse({
     status,
     description: 'Result in the standard response envelope.',
@@ -66,7 +68,7 @@ function ApiGuestImportResult(status: number, model: Type<unknown>) {
 @UseGuards(JwtAuthGuard)
 @Controller('events/:eventId/guests')
 export class GuestAdminController {
-  constructor(private readonly guestsService: GuestsService) {}
+  constructor(private readonly guestsService: GuestsService, private readonly followUps: GuestFollowUpService) {}
 
   @Post()
   @ApiOperation({
@@ -118,7 +120,7 @@ export class GuestAdminController {
       },
     },
   })
-  @ApiGuestImportResult(201, GuestImportPreviewDto)
+  @ApiGuestResult(201, GuestImportPreviewDto)
   @ApiParam({ name: 'eventId', format: 'uuid' })
   @ApiResponse({ status: 400, description: 'Invalid workbook, unsupported header, or no data rows.' })
   @ApiResponse({ status: 401, description: 'Missing or invalid Bearer token.' })
@@ -158,7 +160,7 @@ export class GuestAdminController {
   })
   @ApiParam({ name: 'eventId', format: 'uuid' })
   @ApiParam({ name: 'previewId', format: 'uuid' })
-  @ApiGuestImportResult(200, ConfirmGuestImportDto)
+  @ApiGuestResult(200, ConfirmGuestImportDto)
   @ApiResponse({ status: 400, description: 'Invalid ID or paid guest limit exceeded (PLAN_GUEST_LIMIT_EXCEEDED).' })
   @ApiResponse({ status: 401, description: 'Missing or invalid Bearer token.' })
   @ApiResponse({ status: 403, description: 'Only the event owner can confirm the import.' })
@@ -238,6 +240,26 @@ export class GuestAdminController {
     @Query() query: QueryGuestsDto,
   ) {
     return this.guestsService.getGuests(eventId, user.sub, query, user.role);
+  }
+
+  @Get('follow-up')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'eventId', format: 'uuid' })
+  @ApiOperation({
+    summary: 'Get the host follow-up lists and counts',
+    description: 'Read-only view for the event owner or administrator. Includes pending guests whose invitation has not been queued, guests with problem dispatches who have not declined, pending RSVPs, and confirmed guests without a table when any tables exist. A guest may appear in multiple groups. Search and filters affect lists and group totals; the event-wide counts stay unchanged.',
+  })
+  @ApiGuestResult(200, GuestFollowUpDto)
+  @ApiResponse({ status: 400, description: 'Invalid event ID, category, filter, or pagination.' })
+  @ApiResponse({ status: 401, description: 'Missing or invalid Bearer token.' })
+  @ApiResponse({ status: 403, description: 'Only the event owner or an administrator can read follow-ups.' })
+  @ApiResponse({ status: 404, description: 'Event not found.' })
+  getFollowUp(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @CurrentUser() user: JwtPayload,
+    @Query() query: QueryGuestFollowUpDto,
+  ) {
+    return this.followUps.get(eventId, user.sub, user.role, query);
   }
 
   @Get('attendance-summary')

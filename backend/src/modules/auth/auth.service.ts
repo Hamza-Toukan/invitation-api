@@ -53,25 +53,9 @@ export class AuthService {
 
   async verifyLoginOtp(dto: VerifyOtpDto): Promise<VerifyOtpResponseDto> {
     const phoneNumber = normalizePhoneNumber(dto.phoneNumber);
-    let user = await this.findLoginUser(phoneNumber);
+    await this.findLoginUser(phoneNumber);
     await this.otpService.verifyOtp(phoneNumber, dto.code, OtpPurpose.LOGIN);
-
-    const adminPhones = (
-      process.env.ADMIN_PHONE_NUMBERS ?? ''
-    )
-      .split(',')
-      .map((p) => normalizePhoneNumber(p.trim()))
-      .filter(Boolean);
-
-    if (user.role === UserRole.HOST && adminPhones.includes(phoneNumber)) {
-      user = await this.prisma.user.update({
-        where: { id: user.id },
-        data: {
-          role: UserRole.ADMIN,
-        },
-      });
-    }
-    return this.issueTokens(user);
+    return this.issueTokens(await this.findLoginUser(phoneNumber));
   }
 
   private async findLoginUser(phoneNumber: string): Promise<User> {

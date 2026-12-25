@@ -54,9 +54,11 @@ export class InvitationPublicController {
             },
             event: {
               type: 'object',
-              required: ['status', 'rsvpOpen', 'cancellation', 'rsvpDeadline', 'rsvpQuestions'],
+              required: ['date', 'timeZone', 'status', 'rsvpOpen', 'cancellation', 'rsvpDeadline', 'rsvpQuestions'],
               additionalProperties: true,
               properties: {
+                date: { type: 'string', format: 'date-time', description: 'Exact event time in UTC.' },
+                timeZone: { type: 'string', example: 'Asia/Amman', description: 'IANA timezone of the event venue.' },
                 status: { type: 'string', enum: ['PUBLISHED', 'CANCELLED'] },
                 rsvpOpen: { type: 'boolean' },
                 design: { nullable: true, allOf: [{ $ref: getSchemaPath(InvitationDesignSnapshotDto) }] },

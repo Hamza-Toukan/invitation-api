@@ -8,7 +8,7 @@ import { NOTIFICATION_PROVIDER_TOKEN, type NotificationProvider } from '../../..
 import { PrismaService } from '../../../prisma/prisma.service';
 import { GuestsService } from './guests.service';
 import { requirePlanCapability } from '../../billing/plan-policy';
-import { DELIVERY_FAILED, DELIVERY_TRANSITIONS, GATEWAY_REJECTED, normalizedWhatsAppPhone, whatsAppDeliveryConfig, type CallbackStatus } from './whatsapp-dispatch';
+import { confirmedInvitationFailures, DELIVERY_FAILED, DELIVERY_TRANSITIONS, GATEWAY_REJECTED, isInvitationDispatchOpen, isRetryableInvitationFailure, normalizedWhatsAppPhone, whatsAppDeliveryConfig, type CallbackStatus } from './whatsapp-dispatch';
 
 const guestFields = {
   id: true, guest_name: true, phone_number: true, status: true,
@@ -24,8 +24,6 @@ const dispatchFields = {
   },
   guest: { select: { guest_name: true } },
 } satisfies Prisma.InvitationDispatchSelect;
-
-const confirmedFailures = [GATEWAY_REJECTED, DELIVERY_FAILED];
 
 @Injectable()
 export class InvitationDispatchService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -65,9 +63,7 @@ export class InvitationDispatchService implements OnApplicationBootstrap, OnModu
 
   private async verifyOpen(eventId: string, userId: string, role: UserRole) {
     const event = await this.guests.verifyEventOwnership(eventId, userId, role);
-    const now = new Date();
-    if (event.status !== EventStatus.PUBLISHED || event.event_date <= now ||
-        (event.expires_at && event.expires_at <= now)) {
+    if (!isInvitationDispatchOpen(event)) {
       throw new BadRequestException('Invitations can only be sent for a published, upcoming, unexpired event');
     }
     await requirePlanCapability(this.prisma, event, 'MESSAGING');
@@ -133,7 +129,7 @@ export class InvitationDispatchService implements OnApplicationBootstrap, OnModu
         },
       });
       if (!dispatch) throw new NotFoundException('Invitation dispatch not found');
-      if (dispatch.attemptId !== failedAttemptId || dispatch.status !== 'FAILED' || !confirmedFailures.includes(dispatch.error ?? '')) {
+      if (dispatch.attemptId !== failedAttemptId || !isRetryableInvitationFailure(dispatch)) {
         throw new ConflictException('Only the current confirmed failed attempt can be retried');
       }
       const { guest } = dispatch;
@@ -144,7 +140,7 @@ export class InvitationDispatchService implements OnApplicationBootstrap, OnModu
       const attemptId = randomUUID();
       const claimed = await tx.invitationDispatch.updateMany({
         where: {
-          id: dispatchId, attemptId: failedAttemptId, status: 'FAILED', error: { in: confirmedFailures },
+          id: dispatchId, attemptId: failedAttemptId, status: 'FAILED', error: { in: confirmedInvitationFailures },
           guest: { event_id: eventId, status: { not: GuestStatus.DECLINED }, phone_number: guest.phone_number },
         },
         data: { attemptId, status: 'QUEUED', queuedAt: new Date(), claimedAt: null, messageId: null, error: null },
@@ -177,7 +173,7 @@ export class InvitationDispatchService implements OnApplicationBootstrap, OnModu
       counts: totals,
       dispatches: rows.map(({ guest, ...dispatch }) => ({
         ...dispatch, guestName: guest.guest_name,
-        retryable: dispatch.status === 'FAILED' && confirmedFailures.includes(dispatch.error ?? ''),
+        retryable: isRetryableInvitationFailure(dispatch),
       })),
       page, limit, total, hasMore: page * limit < total,
     };

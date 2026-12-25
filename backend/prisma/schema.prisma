@@ -228,6 +228,7 @@ model Event {
   status               EventStatus @default(DRAFT)
   event_title          String
   event_date           DateTime
+  time_zone            String      @default("Asia/Amman")
   schedule_revision    Int         @default(0)
   rsvp_reply_deadline  DateTime?
   legacy_plan_access    Boolean     @default(false)

@@ -30,7 +30,8 @@ class PreviewImageDto {
 
 export class PreviewEventDto {
   @ApiProperty({ example: 'Wedding of Sara and Omar' }) title: string;
-  @ApiProperty({ type: String, format: 'date-time' }) date: Date;
+  @ApiProperty({ type: String, format: 'date-time', description: 'Exact event time in UTC.' }) date: Date;
+  @ApiProperty({ example: 'Asia/Amman', description: 'IANA timezone of the event venue.' }) timeZone: string;
   @ApiProperty({ type: String, nullable: true }) locationName: string | null;
   @ApiProperty({ type: 'object', additionalProperties: true, nullable: true }) locationCoordinates: unknown;
   @ApiProperty({ type: String, format: 'uri', nullable: true }) locationUrl: string | null;

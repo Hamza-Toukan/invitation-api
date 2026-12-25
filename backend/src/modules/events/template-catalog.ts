@@ -23,15 +23,12 @@ export function templateMediaUrls(template: TemplateMedia & { preview_image_url:
 export const BUILT_IN_TEMPLATE_CATALOG = new Map([
   ['classic-royal-wedding', {
     nameAr: 'الزفاف الملكي الكلاسيكي', nameEn: 'Classic Royal Wedding',
-    sampleTitle: 'زفاف سارة وعمر',
   }],
   ['modern-floral-engagement', {
     nameAr: 'الخطوبة بالزهور العصرية', nameEn: 'Modern Floral Engagement',
-    sampleTitle: 'خطوبة ليان وآدم',
   }],
   ['golden-excellence-graduation', {
     nameAr: 'التخرّج بالتميز الذهبي', nameEn: 'Golden Excellence Graduation',
-    sampleTitle: 'حفل تخرّج نور',
   }],
 ]);
 
