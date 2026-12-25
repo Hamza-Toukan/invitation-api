@@ -1,4 +1,4 @@
-import { apiClient } from './client';
+import { apiClient, unwrapData } from './client';
 import type { PublicEventInfo } from './invitations.api';
 
 export interface InvitationDesign {
@@ -25,6 +25,31 @@ export interface PreviewEvent extends Omit<PublicEventInfo, 'id' | 'locationName
   design: InvitationDesign | null;
 }
 
+export interface FullPreviewRsvpQuestion {
+  id: string;
+  label: string;
+  type: string;
+  required: boolean;
+  options?: string[];
+}
+
+export interface FullPreviewEvent extends PreviewEvent {
+  rsvpDeadline: string | null;
+  rsvpQuestions: FullPreviewRsvpQuestion[];
+}
+
+export interface FullPreviewResponse {
+  isPreview: boolean;
+  canPublish: boolean;
+  previewVersion: string;
+  event: FullPreviewEvent;
+}
+
+export interface PublishAllResponse {
+  eventId: string;
+  previewVersion: string;
+}
+
 interface PreviewLink {
   token: string;
   expiresAt: string;
@@ -32,29 +57,50 @@ interface PreviewLink {
 
 export const designApi = {
   async load(eventId: string) {
-    return (await apiClient.get<{ data: DesignState }>(`/events/${eventId}/design`)).data;
+    return unwrapData<DesignState>(
+      await apiClient.get(`/events/${encodeURIComponent(eventId)}/design`),
+    );
   },
   async options(slug: string) {
-    return (await apiClient.get<{ data: { sections: {id: string; required: boolean}[]; fonts: string[]; textLimits: Record<string, number> } }>(
-      `/templates/${encodeURIComponent(slug)}/design-options`,
-    )).data;
+    return unwrapData<{
+      sections: { id: string; required: boolean }[];
+      fonts: string[];
+      textLimits: Record<string, number>;
+    }>(await apiClient.get(`/templates/${encodeURIComponent(slug)}/design-options`));
   },
   async save(eventId: string, expectedRevision: number, draft: Partial<InvitationDesign>) {
-    return (await apiClient.patch<{ data: DesignState }>(`/events/${eventId}/design`, {
-      ...draft, expectedRevision,
-    })).data;
+    return unwrapData<DesignState>(
+      await apiClient.patch(`/events/${encodeURIComponent(eventId)}/design`, {
+        ...draft,
+        expectedRevision,
+      }),
+    );
   },
   async createPreview(eventId: string) {
-    return (await apiClient.post<{ data: PreviewLink }>(`/events/${eventId}/preview`)).data;
+    return unwrapData<PreviewLink>(
+      await apiClient.post(`/events/${encodeURIComponent(eventId)}/preview`),
+    );
   },
   async openHostPreview(eventId: string) {
-    return (await apiClient.get<{ data: { event: PreviewEvent } }>(
-      `/events/${encodeURIComponent(eventId)}/design/preview`,
-    )).data.event;
+    return unwrapData<{ event: PreviewEvent }>(
+      await apiClient.get(`/events/${encodeURIComponent(eventId)}/design/preview`),
+    ).event;
+  },
+  async openFullPreview(eventId: string): Promise<FullPreviewResponse> {
+    return unwrapData<FullPreviewResponse>(
+      await apiClient.get(`/events/${encodeURIComponent(eventId)}/design/full-preview`),
+    );
+  },
+  async publishAll(eventId: string, previewVersion: string): Promise<PublishAllResponse> {
+    return unwrapData<PublishAllResponse>(
+      await apiClient.post(`/events/${encodeURIComponent(eventId)}/design/publish-all`, {
+        previewVersion,
+      }),
+    );
   },
   async openPreview(token: string) {
-    return (await apiClient.get<{ data: { event: PreviewEvent } }>(
-      `/invitation-previews/${encodeURIComponent(token)}`,
-    )).data.event;
+    return unwrapData<{ event: PreviewEvent }>(
+      await apiClient.get(`/invitation-previews/${encodeURIComponent(token)}`),
+    ).event;
   },
 };

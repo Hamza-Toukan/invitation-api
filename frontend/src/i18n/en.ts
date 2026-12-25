@@ -570,6 +570,31 @@ export const en = {
     viewReceipt: 'View Receipt',
     close: 'Close',
   },
+  fullPreview: {
+    backToDashboard: 'Back to dashboard',
+    hostBadge: 'Full draft preview',
+    tokenBadge: 'Preview before payment',
+    publishAction: 'Publish changes to invitation',
+    publishing: 'Publishing…',
+    publishedBadge: 'Published',
+    publishSuccess:
+      'All design, cover, music, and gallery changes are now live on your guest links.',
+    cannotPublishHint:
+      'First publication happens upon payment approval, or check that your gallery fits your current plan limit.',
+    reloadPreview: 'Reload preview',
+    reloading: 'Reloading…',
+    openFullPreview: 'Full preview & publish',
+    errors: {
+      conflict:
+        'The invitation draft changed since this preview was loaded. Reload the preview to review the latest version before publishing.',
+      galleryLimit: 'Your gallery exceeds the photo limit for your current plan.',
+      planFeature: 'A feature in this draft is not included in your current plan.',
+      notPublished:
+        'This invitation must be active and published before publishing draft edits.',
+      unauthorized: 'Your session expired. Please sign in again.',
+      unknown: 'Could not publish changes. Please try again.',
+    },
+  },
 };
 
 export type Translations = typeof en;

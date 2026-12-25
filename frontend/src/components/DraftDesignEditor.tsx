@@ -17,7 +17,7 @@ const labels = {
 };
 
 export function DraftDesignEditor({ eventId, templateSlug }: { eventId: string; templateSlug: string }) {
-  const { lang } = useLang();
+  const { lang, t } = useLang();
   const ar = lang === 'ar';
   const [open, setOpen] = useState(false);
   const [design, setDesign] = useState<InvitationDesign>();
@@ -126,6 +126,14 @@ export function DraftDesignEditor({ eventId, templateSlug }: { eventId: string; 
             <button type="submit" className="workspace-button" disabled={busy} value="preview">
               {ar ? 'حفظ وإنشاء رابط معاينة' : 'Save and create preview link'}
             </button>
+            <a
+              href={`/dashboard/preview/${encodeURIComponent(eventId)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="workspace-button"
+            >
+              {t.fullPreview.openFullPreview}
+            </a>
           </div>
         </form>
       )}
