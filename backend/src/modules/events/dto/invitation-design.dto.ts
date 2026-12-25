@@ -3,6 +3,7 @@ import { EventStatus, TemplateCategory } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import { ArrayNotEmpty, ArrayUnique, IsArray, IsIn, IsInt, IsNotEmpty, IsString, Matches, MaxLength, Min, ValidateIf } from 'class-validator';
 import { DESIGN_FONTS, DESIGN_SECTIONS, DESIGN_TEXT_LIMITS, FEATURE_TEXT_LIMIT, HEX_COLOR, type DesignFont, type DesignSection } from '../invitation-design.config';
+import { COVER_LAYOUTS, COVER_OVERLAYS, IMAGE_FOCUS, ORNAMENTS, type TemplatePresentation } from '../template-presentation';
 
 export class PublishInvitationDesignDto {
   @ApiProperty({ example: 1, minimum: 0, description: 'Revision returned by the design or preview endpoint.' })
@@ -76,6 +77,17 @@ export class SaveInvitationDesignDto extends PublishInvitationDesignDto {
   sections?: DesignSection[];
 }
 
+class TemplatePresentationDto implements TemplatePresentation {
+  @ApiProperty({ enum: COVER_LAYOUTS, description: 'Layout used to render the cover.' })
+  coverLayout: TemplatePresentation['coverLayout'];
+  @ApiProperty({ enum: COVER_OVERLAYS, description: 'Text-contrast overlay for a full-bleed cover. Other layouts use NONE.' })
+  coverOverlay: TemplatePresentation['coverOverlay'];
+  @ApiProperty({ enum: IMAGE_FOCUS, description: 'Vertical image focus for a cropped cover.' })
+  imageFocus: TemplatePresentation['imageFocus'];
+  @ApiProperty({ enum: ORNAMENTS, description: 'Ornament style applied by the invitation renderer.' })
+  ornament: TemplatePresentation['ornament'];
+}
+
 export class InvitationDesignSnapshotDto {
   @ApiProperty({ example: 1 }) schemaVersion: number;
   @ApiProperty({ example: 'classic-royal-wedding' }) templateSlug: string;
@@ -84,6 +96,8 @@ export class InvitationDesignSnapshotDto {
   @ApiPropertyOptional({ type: String, format: 'uri', nullable: true, description: 'Default cover captured with the template design.' }) templateCoverImageUrl?: string | null;
   @ApiPropertyOptional({ type: String, format: 'uri', nullable: true, description: 'Default music captured with the template design.' }) templateMusicUrl?: string | null;
   @ApiProperty({ type: 'object', additionalProperties: true }) templateConfig: unknown;
+  @ApiPropertyOptional({ type: TemplatePresentationDto, description: 'Cover rendering choices captured in the design. Designs saved before the presentation presets may omit this field.' })
+  presentation?: TemplatePresentationDto;
   @ApiProperty({ example: 'حفل زفاف أحمد وسارة' }) heading: string;
   @ApiProperty() welcomeMessage: string;
   @ApiProperty() closingText: string;

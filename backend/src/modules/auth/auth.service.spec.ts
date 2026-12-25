@@ -11,7 +11,6 @@ describe('AuthService', () => {
     user: {
       findUnique: jest.Mock;
       create: jest.Mock;
-      update: jest.Mock;
     };
   };
   let mockOtpService: {
@@ -30,7 +29,6 @@ describe('AuthService', () => {
       user: {
         findUnique: jest.fn(),
         create: jest.fn(),
-        update: jest.fn(),
       },
     };
     mockOtpService = {
@@ -122,7 +120,7 @@ describe('AuthService', () => {
       expect(response.user.phoneNumber).toBe(normalizedPhone);
     });
 
-    it('should upgrade existing user with HOST role to ADMIN if logging in with admin phone', async () => {
+    it('uses the stored role even if a demoted account is still configured as an admin phone', async () => {
       const adminRawPhone = '0799999999';
       const adminNormalizedPhone = '+962799999999';
 
@@ -134,14 +132,6 @@ describe('AuthService', () => {
         name: null,
         role: UserRole.HOST,
       });
-      mockPrismaService.user.update.mockResolvedValue({
-        id: 'existing-admin-uuid',
-        phone_number: adminNormalizedPhone,
-        email: null,
-        name: null,
-        role: UserRole.ADMIN,
-      });
-
       const environment = jest.replaceProperty(process, 'env', {
         ...process.env,
         ADMIN_PHONE_NUMBERS: adminNormalizedPhone,
@@ -153,11 +143,7 @@ describe('AuthService', () => {
         environment.restore();
       }
 
-      expect(mockPrismaService.user.update).toHaveBeenCalledWith({
-        where: { id: 'existing-admin-uuid' },
-        data: { role: UserRole.ADMIN },
-      });
-      expect(response.user.role).toBe(UserRole.ADMIN);
+      expect(response.user.role).toBe(UserRole.HOST);
     });
 
     it('should authenticate existing user without creating a new user record', async () => {

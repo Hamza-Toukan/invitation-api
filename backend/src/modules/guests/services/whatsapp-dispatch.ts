@@ -1,9 +1,19 @@
-import { EventUpdateAudience, EventUpdateKind, GuestStatus, InvitationDispatchStatus, type Prisma } from '@prisma/client';
+import { EventStatus, EventUpdateAudience, EventUpdateKind, GuestStatus, InvitationDispatchStatus, type Event, type Prisma } from '@prisma/client';
 import { normalizePhoneNumber } from '../../auth/utils/phone.util';
 
 export const GATEWAY_REJECTED = 'Gateway explicitly rejected the invitation';
 export const DELIVERY_FAILED = 'Provider reported delivery failure';
 export const UNKNOWN_OUTCOME = 'Sending outcome could not be confirmed';
+export const confirmedInvitationFailures = [GATEWAY_REJECTED, DELIVERY_FAILED];
+
+export function isRetryableInvitationFailure(dispatch: { status: InvitationDispatchStatus; error: string | null }) {
+  return dispatch.status === InvitationDispatchStatus.FAILED && confirmedInvitationFailures.includes(dispatch.error ?? '');
+}
+
+export function isInvitationDispatchOpen(event: Pick<Event, 'status' | 'event_date' | 'expires_at'>, now = new Date()) {
+  return event.status === EventStatus.PUBLISHED && event.event_date > now &&
+    (!event.expires_at || event.expires_at > now);
+}
 
 export const DELIVERY_TRANSITIONS = {
   SENT: ['SENDING', 'UNKNOWN'],

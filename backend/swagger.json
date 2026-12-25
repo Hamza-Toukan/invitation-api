@@ -1232,7 +1232,7 @@
     },
     "/templates/{slugOrId}/preview": {
       "get": {
-        "description": "Returns a renderable sample using the same event, design and media fields as invitation previews. The sample date and location are illustrative. This route has no guest account and cannot accept RSVP.",
+        "description": "Returns the template’s layout, copy and media with optional eventTitle, eventDate, timeZone and locationName supplied by the caller. Without those values it uses the catalog title and leaves the date and venue empty. This does not create a draft or accept RSVP.",
         "operationId": "TemplatesController_preview",
         "parameters": [
           {
@@ -1240,6 +1240,48 @@
             "required": true,
             "in": "path",
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventTitle",
+            "required": false,
+            "in": "query",
+            "description": "Event title",
+            "schema": {
+              "example": "حفل زفاف أحمد وسارة",
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventDate",
+            "required": false,
+            "in": "query",
+            "description": "Event date and time with an explicit UTC offset or Z. The API stores the exact instant and returns UTC.",
+            "schema": {
+              "format": "date-time",
+              "example": "2027-10-15T18:00:00+03:00",
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "required": false,
+            "in": "query",
+            "description": "Named IANA timezone of the venue for displaying the event. Omit on update to keep the current timezone.",
+            "schema": {
+              "default": "Asia/Amman",
+              "example": "Asia/Amman",
+              "type": "string"
+            }
+          },
+          {
+            "name": "locationName",
+            "required": false,
+            "in": "query",
+            "description": "Venue / hall name",
+            "schema": {
+              "example": "فندق الفور سيزونز - عمّان",
               "type": "string"
             }
           }
@@ -1272,6 +1314,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Invalid preview date, timezone or details."
           },
           "404": {
             "description": "Active template not found."
@@ -3758,6 +3803,167 @@
         ]
       }
     },
+    "/events/{eventId}/guests/follow-up": {
+      "get": {
+        "description": "Read-only view for the event owner or administrator. Includes pending guests whose invitation has not been queued, guests with problem dispatches who have not declined, pending RSVPs, and confirmed guests without a table when any tables exist. A guest may appear in multiple groups. Search and filters affect lists and group totals; the event-wide counts stay unchanged.",
+        "operationId": "GuestAdminController_getFollowUp",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "description": "Select one group. When omitted, a page is returned for each group.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "INVITATION_FOLLOW_UP",
+                "AWAITING_RSVP",
+                "UNASSIGNED_TABLE"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Search by guest name or phone number.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "rsvpStatus",
+            "required": false,
+            "in": "query",
+            "description": "Filter lists by RSVP status.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "ACCEPTED",
+                "DECLINED"
+              ]
+            }
+          },
+          {
+            "name": "dispatchStatus",
+            "required": false,
+            "in": "query",
+            "description": "Filter lists by WhatsApp dispatch status. NOT_QUEUED means there is no dispatch record.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "NOT_QUEUED",
+                "QUEUED",
+                "SENDING",
+                "SENT",
+                "DELIVERED",
+                "READ",
+                "FAILED",
+                "UNKNOWN",
+                "SKIPPED"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1,
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Object"
+                }
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Object"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Result in the standard response envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "example": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GuestFollowUpDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid event ID, category, filter, or pagination."
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token."
+          },
+          "403": {
+            "description": "Only the event owner or an administrator can read follow-ups."
+          },
+          "404": {
+            "description": "Event not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Get the host follow-up lists and counts",
+        "tags": [
+          "Host Guests"
+        ]
+      }
+    },
     "/events/{eventId}/guests/attendance-summary": {
       "get": {
         "description": "Returns guest counts for the host, administrator or coordinator with guest or RSVP read permission. `notArrived` is accepted minus checked-in guests.",
@@ -4164,6 +4370,8 @@
                         "event": {
                           "type": "object",
                           "required": [
+                            "date",
+                            "timeZone",
                             "status",
                             "rsvpOpen",
                             "cancellation",
@@ -4172,6 +4380,16 @@
                           ],
                           "additionalProperties": true,
                           "properties": {
+                            "date": {
+                              "type": "string",
+                              "format": "date-time",
+                              "description": "Exact event time in UTC."
+                            },
+                            "timeZone": {
+                              "type": "string",
+                              "example": "Asia/Amman",
+                              "description": "IANA timezone of the event venue."
+                            },
                             "status": {
                               "type": "string",
                               "enum": [
@@ -8763,7 +8981,7 @@
     },
     "/admin/users/{id}/role": {
       "patch": {
-        "description": "Promote or demote user role (e.g. HOST to ADMIN). Logged in audit trail.",
+        "description": "SUPER_ADMIN only. Promotes or demotes a user, and records any change in the audit trail. The last SUPER_ADMIN cannot be demoted.",
         "operationId": "AdminUsersController_updateUserRole",
         "parameters": [
           {
@@ -8790,8 +9008,20 @@
           "200": {
             "description": "Role updated successfully"
           },
+          "400": {
+            "description": "Invalid user ID or role."
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token."
+          },
+          "403": {
+            "description": "SUPER_ADMIN access required."
+          },
           "404": {
             "description": "User not found"
+          },
+          "409": {
+            "description": "Cannot demote the last SUPER_ADMIN (LAST_SUPER_ADMIN_REQUIRED), or a concurrent change conflicted (USER_ROLE_UPDATE_CONFLICT). Reload before retrying a conflict."
           }
         },
         "security": [
@@ -10080,8 +10310,15 @@
           },
           "eventDate": {
             "type": "string",
-            "description": "Event date and time in ISO 8601 format",
-            "example": "2026-10-15T18:00:00.000Z"
+            "description": "Event date and time with an explicit UTC offset or Z. The API stores the exact instant and returns UTC.",
+            "format": "date-time",
+            "example": "2027-10-15T18:00:00+03:00"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Asia/Amman",
+            "default": "Asia/Amman",
+            "description": "Named IANA timezone of the venue for displaying the event. Omit on update to keep the current timezone."
           },
           "locationName": {
             "type": "string",
@@ -10273,9 +10510,15 @@
             "example": "حفل زفاف أحمد وسارة"
           },
           "event_date": {
-            "format": "date-time",
             "type": "string",
-            "example": "2026-10-15T18:00:00.000Z"
+            "format": "date-time",
+            "example": "2027-10-15T15:00:00.000Z",
+            "description": "Exact event time in UTC."
+          },
+          "time_zone": {
+            "type": "string",
+            "example": "Asia/Amman",
+            "description": "IANA timezone of the event venue."
           },
           "location_name": {
             "type": "object",
@@ -10345,6 +10588,7 @@
           "status",
           "event_title",
           "event_date",
+          "time_zone",
           "location_name",
           "location_url",
           "location_coordinates",
@@ -10372,8 +10616,15 @@
           },
           "eventDate": {
             "type": "string",
-            "description": "Event date and time in ISO 8601 format",
-            "example": "2026-10-15T18:00:00.000Z"
+            "description": "Event date and time with an explicit UTC offset or Z. The API stores the exact instant and returns UTC.",
+            "format": "date-time",
+            "example": "2027-10-15T18:00:00+03:00"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Asia/Amman",
+            "default": "Asia/Amman",
+            "description": "Named IANA timezone of the venue for displaying the event. Omit on update to keep the current timezone."
           },
           "locationName": {
             "type": "string",
@@ -10523,6 +10774,55 @@
           "default_config"
         ]
       },
+      "TemplatePresentationDto": {
+        "type": "object",
+        "properties": {
+          "coverLayout": {
+            "type": "string",
+            "enum": [
+              "FULL_BLEED",
+              "EDITORIAL_SPLIT",
+              "FRAMED",
+              "ARCH"
+            ],
+            "description": "Layout used to render the cover."
+          },
+          "coverOverlay": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "DARK",
+              "LIGHT"
+            ],
+            "description": "Text-contrast overlay for a full-bleed cover. Other layouts use NONE."
+          },
+          "imageFocus": {
+            "type": "string",
+            "enum": [
+              "TOP",
+              "CENTER",
+              "BOTTOM"
+            ],
+            "description": "Vertical image focus for a cropped cover."
+          },
+          "ornament": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "BOTANICAL",
+              "CLASSIC",
+              "GEOMETRIC"
+            ],
+            "description": "Ornament style applied by the invitation renderer."
+          }
+        },
+        "required": [
+          "coverLayout",
+          "coverOverlay",
+          "imageFocus",
+          "ornament"
+        ]
+      },
       "InvitationDesignSnapshotDto": {
         "type": "object",
         "properties": {
@@ -10562,6 +10862,14 @@
           "templateConfig": {
             "type": "object",
             "additionalProperties": true
+          },
+          "presentation": {
+            "description": "Cover rendering choices captured in the design. Designs saved before the presentation presets may omit this field.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TemplatePresentationDto"
+              }
+            ]
           },
           "heading": {
             "type": "string",
@@ -10688,16 +10996,17 @@
           "order"
         ]
       },
-      "PreviewEventDto": {
+      "CatalogPreviewEventDto": {
         "type": "object",
         "properties": {
           "title": {
             "type": "string",
             "example": "Wedding of Sara and Omar"
           },
-          "date": {
+          "timeZone": {
             "type": "string",
-            "format": "date-time"
+            "example": "Asia/Amman",
+            "description": "IANA timezone of the event venue."
           },
           "locationName": {
             "type": "string",
@@ -10747,11 +11056,17 @@
             "items": {
               "$ref": "#/components/schemas/PreviewImageDto"
             }
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The supplied event date as UTC. Null until a date is selected."
           }
         },
         "required": [
           "title",
-          "date",
+          "timeZone",
           "locationName",
           "locationCoordinates",
           "locationUrl",
@@ -10760,7 +11075,8 @@
           "customConfig",
           "design",
           "template",
-          "gallery"
+          "gallery",
+          "date"
         ]
       },
       "CatalogPreviewDto": {
@@ -10775,7 +11091,7 @@
             "example": false
           },
           "event": {
-            "$ref": "#/components/schemas/PreviewEventDto"
+            "$ref": "#/components/schemas/CatalogPreviewEventDto"
           }
         },
         "required": [
@@ -10943,6 +11259,88 @@
           "token",
           "previewPath",
           "expiresAt"
+        ]
+      },
+      "PreviewEventDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "Wedding of Sara and Omar"
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Exact event time in UTC."
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Asia/Amman",
+            "description": "IANA timezone of the event venue."
+          },
+          "locationName": {
+            "type": "string",
+            "nullable": true
+          },
+          "locationCoordinates": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "locationUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true
+          },
+          "musicUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "Invitation music or template default when the host has not selected music or silence."
+          },
+          "coverImageUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "Invitation cover image or the linked template cover."
+          },
+          "customConfig": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "design": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvitationDesignSnapshotDto"
+              }
+            ]
+          },
+          "template": {
+            "$ref": "#/components/schemas/PreviewTemplateDto"
+          },
+          "gallery": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewImageDto"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "date",
+          "timeZone",
+          "locationName",
+          "locationCoordinates",
+          "locationUrl",
+          "musicUrl",
+          "coverImageUrl",
+          "customConfig",
+          "design",
+          "template",
+          "gallery"
         ]
       },
       "InvitationPreviewDto": {
@@ -11163,7 +11561,13 @@
           },
           "date": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Exact event time in UTC."
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Asia/Amman",
+            "description": "IANA timezone of the event venue."
           },
           "locationName": {
             "type": "string",
@@ -11229,6 +11633,7 @@
         "required": [
           "title",
           "date",
+          "timeZone",
           "locationName",
           "locationCoordinates",
           "locationUrl",
@@ -11839,6 +12244,209 @@
           "previewId",
           "totalImported"
         ]
+      },
+      "GuestFollowUpCountsDto": {
+        "type": "object",
+        "properties": {
+          "invitationFollowUp": {
+            "type": "number"
+          },
+          "awaitingRsvp": {
+            "type": "number"
+          },
+          "unassignedTables": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "invitationFollowUp",
+          "awaitingRsvp",
+          "unassignedTables"
+        ]
+      },
+      "GuestFollowUpDispatchDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "attemptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "SENDING",
+              "SENT",
+              "DELIVERED",
+              "READ",
+              "FAILED",
+              "UNKNOWN",
+              "SKIPPED"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "retryable": {
+            "type": "boolean",
+            "description": "The current confirmed failed attempt can be retried via the existing dispatch endpoint."
+          }
+        },
+        "required": [
+          "id",
+          "attemptId",
+          "status",
+          "updatedAt",
+          "retryable"
+        ]
+      },
+      "FollowUpGuestDto": {
+        "type": "object",
+        "properties": {
+          "guestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "guestName": {
+            "type": "string"
+          },
+          "phoneNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "rsvpStatus": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ACCEPTED",
+              "DECLINED"
+            ]
+          },
+          "tableId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "seatsNeeded": {
+            "type": "number",
+            "example": 3,
+            "description": "One seat for the guest plus confirmed companions."
+          },
+          "invitationReasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "NOT_QUEUED",
+                "INVALID_OR_MISSING_PHONE",
+                "FAILED",
+                "UNKNOWN",
+                "SKIPPED"
+              ]
+            }
+          },
+          "dispatch": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GuestFollowUpDispatchDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "guestId",
+          "guestName",
+          "phoneNumber",
+          "rsvpStatus",
+          "tableId",
+          "seatsNeeded",
+          "invitationReasons",
+          "dispatch"
+        ]
+      },
+      "GuestFollowUpGroupDto": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "INVITATION_FOLLOW_UP",
+              "AWAITING_RSVP",
+              "UNASSIGNED_TABLE"
+            ]
+          },
+          "guests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FollowUpGuestDto"
+            }
+          },
+          "total": {
+            "type": "number",
+            "description": "Guest count in this group after applying the filters."
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "category",
+          "guests",
+          "total",
+          "hasMore"
+        ]
+      },
+      "GuestFollowUpDto": {
+        "type": "object",
+        "properties": {
+          "counts": {
+            "description": "Event-wide group totals before searching, filtering, or paging.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GuestFollowUpCountsDto"
+              }
+            ]
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GuestFollowUpGroupDto"
+            }
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "tableSeatingInUse": {
+            "type": "boolean",
+            "description": "At least one table exists. Otherwise the unassigned-table group is empty."
+          },
+          "whatsappSendingAvailable": {
+            "type": "boolean",
+            "description": "The event is open for WhatsApp invitation sending, the plan includes messaging, and delivery is configured."
+          }
+        },
+        "required": [
+          "counts",
+          "groups",
+          "page",
+          "limit",
+          "tableSeatingInUse",
+          "whatsappSendingAvailable"
+        ]
+      },
+      "Object": {
+        "type": "object",
+        "properties": {}
       },
       "AttendanceSummaryDto": {
         "type": "object",
@@ -12529,10 +13137,6 @@
           "actorName",
           "checkedInAt"
         ]
-      },
-      "Object": {
-        "type": "object",
-        "properties": {}
       },
       "ManagedRsvpQuestionDto": {
         "type": "object",

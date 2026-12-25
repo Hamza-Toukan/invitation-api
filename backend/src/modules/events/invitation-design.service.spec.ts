@@ -57,6 +57,23 @@ describe('template design profiles', () => {
     expect((await service.options('modern-floral-engagement')).defaults.font).toBe('CAIRO');
   });
 
+  it('uses the template cover preset and validates admin overrides against supported styles', async () => {
+    prisma.template.findFirst.mockResolvedValue({
+      id: eventId, slug: 'midnight-purple', category: 'WEDDING', preview_image_url: null,
+      default_config: { presentation: { coverLayout: 'ARCH', coverOverlay: 'DARK', imageFocus: 'TOP', ornament: 'UNKNOWN' } },
+    });
+    expect((await service.options('midnight-purple')).defaults.presentation).toEqual({
+      coverLayout: 'ARCH', coverOverlay: 'NONE', imageFocus: 'TOP', ornament: 'GEOMETRIC',
+    });
+
+    prisma.template.findFirst.mockResolvedValue({
+      id: eventId, slug: 'golden-sunset', category: 'WEDDING', preview_image_url: null, default_config: {},
+    });
+    expect((await service.options('golden-sunset')).defaults.presentation).toEqual({
+      coverLayout: 'FULL_BLEED', coverOverlay: 'DARK', imageFocus: 'CENTER', ornament: 'NONE',
+    });
+  });
+
   it.each([
     { font: 'TAJAWAL' },
     { sections: ['COVER', 'GRADUATION_ACHIEVEMENT'] },

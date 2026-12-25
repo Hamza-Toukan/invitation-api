@@ -92,6 +92,7 @@ export class RsvpService {
         id: event.id,
         title: event.event_title,
         date: event.event_date,
+        timeZone: event.time_zone,
         status: event.status,
         rsvpOpen: !cancelled && (!event.rsvp_reply_deadline || event.rsvp_reply_deadline > new Date()),
         cancellation: cancelled && event.cancellation ? {

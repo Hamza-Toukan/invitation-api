@@ -73,8 +73,11 @@ export class EventDetailsDto {
   @ApiProperty({ example: 'حفل زفاف أحمد وسارة' })
   event_title: string;
 
-  @ApiProperty({ example: '2026-10-15T18:00:00.000Z' })
+  @ApiProperty({ type: String, format: 'date-time', example: '2027-10-15T15:00:00.000Z', description: 'Exact event time in UTC.' })
   event_date: Date;
+
+  @ApiProperty({ example: 'Asia/Amman', description: 'IANA timezone of the event venue.' })
+  time_zone: string;
 
   @ApiProperty({ example: 'فندق الفور سيزونز - عمّان', nullable: true })
   location_name: string | null;
