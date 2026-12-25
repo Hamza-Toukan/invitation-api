@@ -25,6 +25,13 @@ import { LangSwitch } from '../components/LangSwitch';
 import { Btn } from '../components/Btn';
 import { DraftDesignEditor } from '../components/DraftDesignEditor';
 import { CreateDraftForm } from '../components/CreateDraftForm';
+import {
+  DEFAULT_EVENT_TIME_ZONE,
+  VENUE_TIME_ZONES,
+  formatEventDateOnly,
+  isoToVenueDateTimeLocal,
+  venueDateTimeLocalToIso,
+} from '../utils/eventTime';
 import '../styles/workspace.css';
 
 // Icons
@@ -292,6 +299,7 @@ export function DashboardPage() {
   const [editForm, setEditForm] = useState({
     title: '',
     date: '',
+    timeZone: DEFAULT_EVENT_TIME_ZONE,
     location: '',
   });
 
@@ -429,9 +437,11 @@ export function DashboardPage() {
         if (!active) return;
         setEvent(ev);
         if (ev) {
+          const tz = ev.time_zone || ev.timeZone || DEFAULT_EVENT_TIME_ZONE;
           setEditForm({
             title: ev.event_title || '',
-            date: ev.event_date ? ev.event_date.slice(0, 16) : '',
+            date: isoToVenueDateTimeLocal(ev.event_date, tz),
+            timeZone: tz,
             location: ev.location_name || '',
           });
           try {
@@ -682,10 +692,19 @@ export function DashboardPage() {
     setIsSavingEvent(true);
     setFormError('');
     try {
+      const tz = editForm.timeZone || DEFAULT_EVENT_TIME_ZONE;
       const updated = await eventsService.updateEvent(event.id, {
         eventTitle: editForm.title,
-        eventDate: new Date(editForm.date).toISOString(),
+        eventDate: venueDateTimeLocalToIso(editForm.date, tz),
+        timeZone: tz,
         locationName: editForm.location,
+      });
+      const updatedTz = updated.time_zone || updated.timeZone || tz;
+      setEditForm({
+        title: updated.event_title || editForm.title,
+        date: isoToVenueDateTimeLocal(updated.event_date, updatedTz),
+        timeZone: updatedTz,
+        location: updated.location_name || '',
       });
       setEvent(updated);
       setIsEditModalOpen(false);
@@ -1034,15 +1053,11 @@ export function DashboardPage() {
                         }}
                       >
                         <CalendarIcon />
-                        {new Date(event.event_date).toLocaleDateString(
+                        {formatEventDateOnly(
+                          event.event_date,
+                          event.time_zone || event.timeZone,
                           lang === 'ar' ? 'ar-JO' : 'en-US',
-                          {
-                            weekday: 'long',
-                            year: 'numeric',
-                            month: 'long',
-                            day: 'numeric',
-                          },
-                        )}
+                        ) ?? ''}
                       </span>
                       {event.location_name && (
                         <span
@@ -2422,6 +2437,31 @@ export function DashboardPage() {
                     setEditForm({ ...editForm, date: e.target.value })
                   }
                 />
+              </div>
+            </div>
+
+            <div className="field">
+              <label className="field__label" htmlFor="event-timezone">
+                {lang === 'ar' ? 'منطقة التوقيت للمكان' : 'Venue time zone'}
+              </label>
+              <div className="field__control">
+                <select
+                  id="event-timezone"
+                  className="field__input"
+                  value={editForm.timeZone}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, timeZone: e.target.value })
+                  }
+                >
+                  {!VENUE_TIME_ZONES.some((tz) => tz.value === editForm.timeZone) && (
+                    <option value={editForm.timeZone}>{editForm.timeZone}</option>
+                  )}
+                  {VENUE_TIME_ZONES.map((tz) => (
+                    <option key={tz.value} value={tz.value}>
+                      {lang === 'ar' ? tz.labelAr : tz.labelEn} — {tz.value}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 

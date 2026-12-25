@@ -1,6 +1,18 @@
 import { apiClient, unwrapData } from './client';
 import type { PublicEventInfo } from './invitations.api';
 
+export type TemplateCoverLayout = 'FULL_BLEED' | 'EDITORIAL_SPLIT' | 'FRAMED' | 'ARCH';
+export type TemplateCoverOverlay = 'NONE' | 'DARK' | 'LIGHT';
+export type TemplateImageFocus = 'TOP' | 'CENTER' | 'BOTTOM';
+export type TemplateOrnament = 'NONE' | 'BOTANICAL' | 'CLASSIC' | 'GEOMETRIC';
+
+export interface TemplatePresentation {
+  coverLayout: TemplateCoverLayout;
+  coverOverlay: TemplateCoverOverlay;
+  imageFocus: TemplateImageFocus;
+  ornament: TemplateOrnament;
+}
+
 export interface InvitationDesign {
   heading: string;
   welcomeMessage: string;
@@ -12,6 +24,7 @@ export interface InvitationDesign {
   textColor: string;
   font: string;
   sections: string[];
+  presentation?: TemplatePresentation | null;
 }
 
 interface DesignState {

@@ -2,10 +2,16 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { templatesApi, type CatalogTemplate } from '../services/api/templates.api';
 import { eventsService } from '../services/eventsService';
 import { useLang } from '../i18n/LanguageContext';
+import {
+  DEFAULT_EVENT_TIME_ZONE,
+  VENUE_TIME_ZONES,
+  venueDateTimeLocalToIso,
+} from '../utils/eventTime';
 
 export function CreateDraftForm() {
   const ar = useLang().lang === 'ar';
   const [templates, setTemplates] = useState<CatalogTemplate[]>();
+  const [timeZone, setTimeZone] = useState(DEFAULT_EVENT_TIME_ZONE);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -31,10 +37,12 @@ export function CreateDraftForm() {
     setSaving(true);
     setError('');
     try {
+      const selectedTz = String(data.get('timeZone') || timeZone || DEFAULT_EVENT_TIME_ZONE);
       await eventsService.createEvent({
         templateId: String(data.get('template')),
         eventTitle: String(data.get('title')).trim(),
-        eventDate: new Date(String(data.get('date'))).toISOString(),
+        eventDate: venueDateTimeLocalToIso(String(data.get('date')), selectedTz),
+        timeZone: selectedTz,
       });
       window.location.reload();
     } catch (err) {
@@ -52,6 +60,21 @@ export function CreateDraftForm() {
       <label>
         {ar ? 'موعد المناسبة' : 'Event date'}{' '}
         <input className="w-full rounded border p-2" name="date" type="datetime-local" required />
+      </label>
+      <label>
+        {ar ? 'منطقة التوقيت للمكان' : 'Venue time zone'}{' '}
+        <select
+          className="w-full rounded border p-2"
+          name="timeZone"
+          value={timeZone}
+          onChange={(e) => setTimeZone(e.target.value)}
+        >
+          {VENUE_TIME_ZONES.map((tz) => (
+            <option key={tz.value} value={tz.value}>
+              {ar ? tz.labelAr : tz.labelEn} — {tz.value}
+            </option>
+          ))}
+        </select>
       </label>
       <label>
         {ar ? 'القالب' : 'Template'}{' '}

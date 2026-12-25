@@ -27,7 +27,8 @@ export interface PublicEventInfo {
   coverImageUrl?: string | null;
   id: string;
   title: string;
-  date: string;
+  date: string | null;
+  timeZone?: string | null;
   locationName: string;
   locationCoordinates?: { lat?: number; lng?: number; address?: string } | null;
   locationUrl?: string | null;

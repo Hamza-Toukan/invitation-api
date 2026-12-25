@@ -60,11 +60,13 @@ export function normalizeCreateEventPayload(
   const musicUrl = payload.musicUrl !== undefined ? payload.musicUrl : payload.music_url;
   const customConfig =
     payload.customConfig !== undefined ? payload.customConfig : payload.custom_config;
+  const timeZone = payload.timeZone ?? payload.time_zone;
 
   return {
     templateId,
     eventTitle,
     eventDate: typeof eventDate === 'string' ? eventDate : new Date(eventDate).toISOString(),
+    ...(timeZone ? { timeZone } : {}),
     ...(locationName !== undefined ? { locationName } : {}),
     ...(locationUrl !== undefined ? { locationUrl } : {}),
     ...(locationCoordinates !== undefined ? { locationCoordinates } : {}),
@@ -82,6 +84,7 @@ export function normalizeUpdateEventPayload(
   templateId?: string;
   eventTitle?: string;
   eventDate?: string;
+  timeZone?: string;
   locationName?: string | null;
   locationUrl?: string | null;
   locationCoordinates?: { lat: number; lng: number } | null;
@@ -92,6 +95,7 @@ export function normalizeUpdateEventPayload(
     templateId?: string;
     eventTitle?: string;
     eventDate?: string;
+    timeZone?: string;
     locationName?: string | null;
     locationUrl?: string | null;
     locationCoordinates?: { lat: number; lng: number } | null;
@@ -108,6 +112,10 @@ export function normalizeUpdateEventPayload(
   if (payload.eventDate !== undefined || payload.event_date !== undefined) {
     const d = payload.eventDate ?? payload.event_date;
     result.eventDate = typeof d === 'string' ? d : new Date(d).toISOString();
+  }
+  const timeZone = payload.timeZone ?? payload.time_zone;
+  if (timeZone !== undefined && timeZone !== '') {
+    result.timeZone = timeZone;
   }
 
   const locName =
@@ -197,6 +205,7 @@ export function adaptEventDetails(raw: any): EventDetails {
   const templateId = raw.template_id || raw.templateId || raw.template?.id || '';
   const hostId = raw.host_id || raw.hostId || '';
   const eventTitle = raw.event_title || raw.eventTitle || '';
+  const timeZone = raw.time_zone || raw.timeZone || 'Asia/Amman';
 
   return {
     ...raw,
@@ -212,9 +221,11 @@ export function adaptEventDetails(raw: any): EventDetails {
     event_title: eventTitle,
     eventTitle,
 
-    // Date
+    // Date & Time Zone
     event_date: eventDateStr,
     eventDate: eventDateStr,
+    time_zone: timeZone,
+    timeZone,
 
     // Venue / Location
     location_name: locationName,

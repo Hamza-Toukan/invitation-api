@@ -9,6 +9,7 @@ import {
   type PublicInvitationResponse,
   type PublicWish,
 } from '../services/api/invitations.api';
+import { formatEventDateTime } from '../utils/eventTime';
 import '../styles/journeys.css';
 
 // Icons
@@ -490,22 +491,19 @@ export function InvitationPage() {
 
   // Formatted Date
   const eventDate = data?.event.date;
+  const eventTimeZone = data?.event.timeZone;
   const formattedDate = useMemo(() => {
-    if (!eventDate) return '';
-    try {
-      const d = new Date(eventDate);
-      return new Intl.DateTimeFormat(isAr ? 'ar-JO' : 'en-US', {
+    return (
+      formatEventDateTime(eventDate, eventTimeZone, isAr ? 'ar-JO' : 'en-US', {
         weekday: 'long',
         year: 'numeric',
         month: 'long',
         day: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
-      }).format(d);
-    } catch {
-      return eventDate;
-    }
-  }, [eventDate, isAr]);
+      }) ?? ''
+    );
+  }, [eventDate, eventTimeZone, isAr]);
 
   if (loading) {
     return (
@@ -1045,7 +1043,7 @@ export function InvitationPage() {
                 </div>
               </div>
 
-              <InvitationCountdown date={event.date} />
+              {event.date && <InvitationCountdown date={event.date} />}
 
               {/* Action buttons (Share / Copy link) */}
               <div className="mt-6 flex flex-wrap items-center justify-center gap-3">

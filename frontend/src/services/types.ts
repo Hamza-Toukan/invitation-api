@@ -99,9 +99,11 @@ export interface EventDetails {
   event_title: string;
   eventTitle?: string;
 
-  // Date
+  // Date & Time Zone
   event_date: string;
   eventDate?: string;
+  time_zone?: string;
+  timeZone?: string;
 
   // Location / Venue
   location_name: string | null;
@@ -162,6 +164,9 @@ export interface CreateEventRequest {
   eventTitle: string;
   /** ISO 8601 date string */
   eventDate: string;
+  /** IANA venue time zone (e.g. Asia/Amman) */
+  timeZone?: string;
+  time_zone?: string;
   locationName?: string | null;
   locationUrl?: string | null;
   locationCoordinates?: LocationCoordinates | null;
@@ -187,6 +192,8 @@ export interface UpdateEventRequest {
   templateId?: string;
   eventTitle?: string;
   eventDate?: string;
+  timeZone?: string;
+  time_zone?: string;
   locationName?: string | null;
   locationUrl?: string | null;
   locationCoordinates?: LocationCoordinates | null;
