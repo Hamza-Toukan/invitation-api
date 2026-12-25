@@ -1,5 +1,6 @@
 import { TemplateCategory, type Prisma } from '@prisma/client';
 import { templateMediaUrls, type TemplateMedia } from './template-catalog';
+import { defaultTemplatePresentation, type TemplatePresentation } from './template-presentation';
 
 export const DESIGN_FONTS = ['AMIRI', 'CAIRO', 'TAJAWAL'] as const;
 const COMMON_SECTIONS = ['COVER', 'WELCOME', 'EVENT_DETAILS', 'COUNTDOWN', 'RSVP', 'GALLERY'] as const;
@@ -20,6 +21,7 @@ export type InvitationDesignSnapshot = {
   templateCoverImageUrl?: string | null;
   templateMusicUrl?: string | null;
   templateConfig: Prisma.JsonValue;
+  presentation?: TemplatePresentation;
   heading: string;
   welcomeMessage: string;
   closingText: string;
@@ -118,6 +120,7 @@ export function designDefaults(template: DesignTemplate, eventTitle?: string, sh
   const media = templateMediaUrls(template);
   return {
     schemaVersion: 1, templateSlug: template.slug, templateConfig,
+    presentation: defaultTemplatePresentation(template.slug, template.category, templateConfig),
     templateCategory: template.category, templatePreviewImageUrl: media.previewImageUrl,
     templateCoverImageUrl: media.defaultCoverUrl, templateMusicUrl: media.defaultMusicUrl,
     heading: eventTitle?.trim().slice(0, DESIGN_TEXT_LIMITS.heading) || profile.heading,

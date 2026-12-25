@@ -222,7 +222,6 @@ async function main() {
     await prisma.user.upsert({
       where: { phone_number: u.phone_number },
       update: {
-        role: u.role,
         name: u.name,
         email: u.email,
       },

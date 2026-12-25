@@ -46,8 +46,8 @@ export class GuestsService {
   /**
    * Helper to verify that the requesting user owns the event (or is an ADMIN).
    */
-  async verifyEventOwnership(eventId: string, userId: string, userRole: UserRole = UserRole.HOST) {
-    const event = await this.prisma.event.findUnique({
+  async verifyEventOwnership(eventId: string, userId: string, userRole: UserRole = UserRole.HOST, db: Prisma.TransactionClient = this.prisma) {
+    const event = await db.event.findUnique({
       where: { id: eventId },
     });
 

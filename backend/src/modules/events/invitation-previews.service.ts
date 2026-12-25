@@ -10,7 +10,7 @@ import { templateMediaFields } from './template-catalog';
 const PREVIEW_LIFETIME_MS = 48 * 60 * 60 * 1000;
 
 export const previewInvitationFields = {
-  event_title: true, event_date: true, location_name: true, location_coordinates: true, location_url: true,
+  event_title: true, event_date: true, time_zone: true, location_name: true, location_coordinates: true, location_url: true,
   music_url: true, music_draft_url: true, music_revision: true, custom_config: true, invitationDesign: true,
   cover_draft_url: true,
   template: { select: { slug: true, category: true, default_config: true, preview_image_url: true, ...templateMediaFields } },
@@ -24,6 +24,7 @@ export function previewInvitationEvent(
   return {
     title: event.event_title,
     date: event.event_date,
+    timeZone: event.time_zone,
     locationName: event.location_name,
     locationCoordinates: event.location_coordinates,
     locationUrl: event.location_url,

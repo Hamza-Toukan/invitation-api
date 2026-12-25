@@ -1,5 +1,5 @@
 import { applyDecorators, Controller, Get, Header, NotFoundException, Param, ParseEnumPipe, Query, Req, StreamableFile, type Type } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiExtraModels, ApiProperty, getSchemaPath } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiExtraModels, ApiProperty, OmitType, PartialType, PickType, getSchemaPath } from '@nestjs/swagger';
 import { TemplateCategory, type Prisma } from '@prisma/client';
 import type { FastifyRequest } from 'fastify';
 import { isUUID } from 'class-validator';
@@ -9,6 +9,8 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { BUILT_IN_TEMPLATE_CATALOG, templateAssetUrl, templateMediaFields, templateMediaUrls, type TemplateMedia } from './template-catalog';
 import { designDefaults } from './invitation-design.config';
 import { PreviewEventDto } from './dto/invitation-preview.dto';
+import { CreateEventDto } from './dto/create-event.dto';
+import { DEFAULT_EVENT_TIME_ZONE } from './event-time';
 import { BypassTransform } from '../../core/interceptors/bypass-transform.decorator';
 
 class CatalogTemplateDto {
@@ -33,10 +35,16 @@ class CatalogTemplateDetailDto extends CatalogTemplateDto {
   @ApiProperty({ type: String, format: 'date-time' }) createdAt: Date;
 }
 
+class CatalogPreviewEventDto extends OmitType(PreviewEventDto, ['date'] as const) {
+  @ApiProperty({ type: String, format: 'date-time', nullable: true, description: 'The supplied event date as UTC. Null until a date is selected.' }) date: Date | null;
+}
+
+class CatalogPreviewQueryDto extends PartialType(PickType(CreateEventDto, ['eventDate', 'timeZone', 'eventTitle', 'locationName'] as const)) {}
+
 class CatalogPreviewDto {
   @ApiProperty({ example: true }) isPreview: boolean;
   @ApiProperty({ example: false }) rsvpOpen: boolean;
-  @ApiProperty({ type: PreviewEventDto }) event: PreviewEventDto;
+  @ApiProperty({ type: CatalogPreviewEventDto }) event: CatalogPreviewEventDto;
 }
 
 function ApiCatalogResult(model: Type<unknown>, isArray = false) {
@@ -114,19 +122,21 @@ export class TemplatesController {
   @Get(':slugOrId/preview')
   @ApiOperation({
     summary: 'Preview a template before creating an event',
-    description: 'Returns a renderable sample using the same event, design and media fields as invitation previews. The sample date and location are illustrative. This route has no guest account and cannot accept RSVP.',
+    description: 'Returns the template’s layout, copy and media with optional eventTitle, eventDate, timeZone and locationName supplied by the caller. Without those values it uses the catalog title and leaves the date and venue empty. This does not create a draft or accept RSVP.',
   })
   @ApiCatalogResult(CatalogPreviewDto)
+  @ApiResponse({ status: 400, description: 'Invalid preview date, timezone or details.' })
   @ApiResponse({ status: 404, description: 'Active template not found.' })
-  async preview(@Param('slugOrId') slugOrId: string, @Req() request: FastifyRequest) {
+  async preview(@Param('slugOrId') slugOrId: string, @Query() query: CatalogPreviewQueryDto, @Req() request: FastifyRequest) {
     const template = await this.findActiveTemplate(slugOrId);
-    const title = BUILT_IN_TEMPLATE_CATALOG.get(template.slug)?.sampleTitle ?? template.name;
     const catalogEntry = this.catalogEntry(template, request);
+    const title = query.eventTitle?.trim() || catalogEntry.nameAr;
     return {
       isPreview: true,
       rsvpOpen: false,
       event: {
-        title, date: '2030-06-15T16:00:00.000Z', locationName: 'قاعة الاحتفال',
+        title, date: query.eventDate ? new Date(query.eventDate) : null,
+        timeZone: query.timeZone ?? DEFAULT_EVENT_TIME_ZONE, locationName: query.locationName?.trim() || null,
         locationCoordinates: null, locationUrl: null, musicUrl: catalogEntry.defaultMusicUrl,
         coverImageUrl: catalogEntry.defaultCoverUrl ?? catalogEntry.previewImageUrl, customConfig: template.default_config,
         design: designDefaults(template, title),

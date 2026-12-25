@@ -55,13 +55,18 @@ export class AdminUsersController {
   }
 
   @Patch(':id/role')
+  @Roles(UserRole.SUPER_ADMIN)
   @ApiOperation({
     summary: 'Update user system role',
-    description: 'Promote or demote user role (e.g. HOST to ADMIN). Logged in audit trail.',
+    description: 'SUPER_ADMIN only. Promotes or demotes a user, and records any change in the audit trail. The last SUPER_ADMIN cannot be demoted.',
   })
   @ApiParam({ name: 'id', description: 'User UUID' })
   @ApiResponse({ status: 200, description: 'Role updated successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid user ID or role.' })
+  @ApiResponse({ status: 401, description: 'Missing or invalid Bearer token.' })
+  @ApiResponse({ status: 403, description: 'SUPER_ADMIN access required.' })
   @ApiResponse({ status: 404, description: 'User not found' })
+  @ApiResponse({ status: 409, description: 'Cannot demote the last SUPER_ADMIN (LAST_SUPER_ADMIN_REQUIRED), or a concurrent change conflicted (USER_ROLE_UPDATE_CONFLICT). Reload before retrying a conflict.' })
   async updateUserRole(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() admin: JwtPayload,

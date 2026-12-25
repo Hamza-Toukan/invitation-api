@@ -1,13 +1,16 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsDateString,
   IsNotEmpty,
   IsObject,
   IsOptional,
   IsString,
+  IsTimeZone,
   IsUrl,
   IsUUID,
+  Matches,
 } from 'class-validator';
+import { DEFAULT_EVENT_TIME_ZONE, EVENT_INSTANT_PATTERN } from '../event-time';
 
 export class LocationCoordinatesDto {
   @ApiProperty({ example: 31.9539, description: 'Latitude' })
@@ -35,15 +38,27 @@ export class CreateEventDto {
   eventTitle: string;
 
   @ApiProperty({
-    description: 'Event date and time in ISO 8601 format',
-    example: '2026-10-15T18:00:00.000Z',
+    description: 'Event date and time with an explicit UTC offset or Z. The API stores the exact instant and returns UTC.',
+    format: 'date-time',
+    example: '2027-10-15T18:00:00+03:00',
   })
   @IsNotEmpty({ message: 'eventDate is required' })
   @IsDateString(
-    {},
+    { strict: true, strictSeparator: true },
     { message: 'eventDate must be a valid ISO 8601 date string' },
   )
+  @Matches(EVENT_INSTANT_PATTERN, { message: 'eventDate must include a time and an explicit UTC offset or Z' })
   eventDate: string;
+
+  @ApiPropertyOptional({
+    example: DEFAULT_EVENT_TIME_ZONE,
+    default: DEFAULT_EVENT_TIME_ZONE,
+    description: 'Named IANA timezone of the venue for displaying the event. Omit on update to keep the current timezone.',
+  })
+  @IsOptional()
+  @Matches(/^[A-Za-z][A-Za-z0-9_+/-]*$/, { message: 'timeZone must be a named IANA timezone, such as Asia/Amman' })
+  @IsTimeZone()
+  timeZone?: string;
 
   @ApiProperty({
     description: 'Venue / hall name',

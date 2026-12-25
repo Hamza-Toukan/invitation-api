@@ -3,12 +3,14 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Logger,
 } from '@nestjs/common';
 import {
   OrderStatus,
   EventStatus,
   GuestStatus,
+  Prisma,
   UserRole,
 } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
@@ -289,26 +291,45 @@ export class AdminService {
    * Updates user role (e.g. promoting to ADMIN or reverting to HOST).
    */
   async updateUserRole(adminId: string, userId: string, role: UserRole) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new NotFoundException('User not found');
+    try {
+      return await this.prisma.$transaction(async tx => {
+        const actor = await tx.user.findUnique({ where: { id: adminId }, select: { role: true } });
+        if (actor?.role !== UserRole.SUPER_ADMIN) throw new ForbiddenException('SUPER_ADMIN access required');
 
-    const updated = await this.prisma.user.update({
-      where: { id: userId },
-      data: { role },
-    });
+        const user = await tx.user.findUnique({ where: { id: userId } });
+        if (!user) throw new NotFoundException('User not found');
+        if (user.role === role) return user;
 
-    await this.prisma.auditLog.create({
-      data: {
-        actor_id: adminId,
-        action: 'USER_ROLE_UPDATED',
-        entity_type: 'USER',
-        entity_id: userId,
-        old_values: { role: user.role },
-        new_values: { role: updated.role },
-      },
-    });
+        if (user.role === UserRole.SUPER_ADMIN &&
+            await tx.user.count({ where: { role: UserRole.SUPER_ADMIN } }) <= 1) {
+          throw new ConflictException({
+            message: 'At least one SUPER_ADMIN account must remain',
+            error: 'LAST_SUPER_ADMIN_REQUIRED',
+          });
+        }
 
-    return updated;
+        const updated = await tx.user.update({ where: { id: user.id }, data: { role } });
+        await tx.auditLog.create({
+          data: {
+            actor_id: adminId,
+            action: 'USER_ROLE_UPDATED',
+            entity_type: 'USER',
+            entity_id: user.id,
+            old_values: { role: user.role },
+            new_values: { role: updated.role },
+          },
+        });
+        return updated;
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
+        throw new ConflictException({
+          message: 'Roles changed concurrently. Reload the user list and try again.',
+          error: 'USER_ROLE_UPDATE_CONFLICT',
+        });
+      }
+      throw error;
+    }
   }
 
   // -------------------------------------------------------------

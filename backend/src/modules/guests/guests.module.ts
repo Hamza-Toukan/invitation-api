@@ -23,6 +23,7 @@ import { EventCancellationController } from './controllers/event-cancellation.co
 import { EventCancellationService } from './services/event-cancellation.service';
 import { EventCoordinatorsController } from './controllers/event-coordinators.controller';
 import { EventCoordinatorsService } from './services/event-coordinators.service';
+import { GuestFollowUpService } from './services/guest-follow-up.service';
 
 @Module({
   imports: [PrismaModule, ExcelModule, PdfModule, AppCacheModule, NotificationModule],
@@ -41,7 +42,7 @@ import { EventCoordinatorsService } from './services/event-coordinators.service'
     EventCancellationController,
     EventCoordinatorsController,
   ],
-  providers: [GuestsService, RsvpService, RsvpRemindersService, RsvpQuestionsService, InvitationDispatchService, EventUpdateService, EventCancellationService, EventCoordinatorsService],
+  providers: [GuestsService, RsvpService, RsvpRemindersService, RsvpQuestionsService, InvitationDispatchService, EventUpdateService, EventCancellationService, EventCoordinatorsService, GuestFollowUpService],
   exports: [GuestsService, RsvpService],
 })
 export class GuestsModule {}
