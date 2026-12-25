@@ -8,11 +8,12 @@ export function InvitationDesignView({ event, rsvp }: { event: PreviewEvent; rsv
   const { design } = event;
   const date = new Date(event.date).toLocaleString(lang, { dateStyle: 'long', timeStyle: 'short' });
   const sections = design?.sections ?? ['COVER', 'EVENT_DETAILS', 'GALLERY'];
+  const coverUrl = event.coverImageUrl ?? event.template?.previewImageUrl ?? null;
   const sectionContent = {
     COUNTDOWN: <p>{Math.max(0, Math.ceil((Date.parse(event.date) - Date.now()) / 86400000))} {ar ? 'يوم حتى المناسبة' : 'days until the event'}</p>,
     RSVP: rsvp ?? <p>{ar ? 'تأكيد الحضور متاح للضيوف بعد النشر' : 'Guests can RSVP after publication'}</p>,
     COVER: <>
-      {event.coverImageUrl && <img className="mx-auto mb-6 max-h-96 w-full rounded object-cover" src={event.coverImageUrl} alt="" />}
+      {coverUrl && <img className="mx-auto mb-6 max-h-96 w-full rounded object-cover" src={coverUrl} alt="" />}
       <h1 className="text-4xl font-semibold">{design?.heading ?? event.title}</h1>
     </>,
     WELCOME: design?.welcomeMessage && <p>{design.welcomeMessage}</p>,

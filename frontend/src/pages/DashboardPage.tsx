@@ -10,7 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import { useLang } from '../i18n/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { eventsService } from '../services/eventsService';
-import { mediaApi } from '../services/api/media.api';
+import { ApiError, apiClient, unwrapData } from '../services/api/client';
 import { triggerFileDownload } from '../services/api/guests.api';
 import { billingApi, type OrderResponse } from '../services/api/billing.api';
 import { CliqCheckoutModal } from '../components/CliqCheckoutModal';
@@ -309,25 +309,88 @@ export function DashboardPage() {
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !event) return;
-    try {
-      setIsUploading(true);
-      const publicUrl = await mediaApi.uploadMedia(file, 'EVENT_GALLERY');
-      const newImage = await eventsService.addGalleryImage(event.id, {
-        imageUrl: publicUrl,
-      });
-      setEvent((prev) =>
-        prev ? { ...prev, gallery: [...prev.gallery, newImage] } : prev,
-      );
-    } catch (err: any) {
-      console.error('Gallery upload error:', err);
+    if (file.size > 5 * 1024 * 1024) {
       setNotice({
         message:
-          err?.message ||
-          (lang === 'ar'
-            ? 'تعذر رفع الصورة.'
-            : 'The photo could not be uploaded.'),
+          lang === 'ar'
+            ? 'حجم الصورة يتجاوز الحد المسموح به (5 MB).'
+            : 'Image exceeds the maximum allowed size (5 MB).',
         error: true,
       });
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+    try {
+      setIsUploading(true);
+      const galleryRes = await apiClient.get(
+        `/events/${encodeURIComponent(event.id)}/design/gallery`,
+      );
+      const galleryState = unwrapData<{
+        revision: number;
+        limit: number | null;
+        draft: { id: string; imageUrl: string; order: number }[];
+      }>(galleryRes);
+      const uploadRes = await apiClient.uploadRaw(
+        `/events/${encodeURIComponent(event.id)}/design/gallery/upload?expectedRevision=${galleryState.revision}`,
+        file,
+        'POST',
+      );
+      const updated = unwrapData<{
+        revision: number;
+        images: { id: string; imageUrl: string; order: number }[];
+      }>(uploadRes);
+      const now = new Date().toISOString();
+      const mappedImages = (Array.isArray(updated?.images) ? updated.images : []).map(
+        (img) => ({
+          id: img.id,
+          image_url: img.imageUrl,
+          imageUrl: img.imageUrl,
+          display_order: img.order,
+          displayOrder: img.order,
+          createdAt: now,
+        }),
+      );
+      setEvent((prev) =>
+        prev ? { ...prev, gallery: mappedImages } : prev,
+      );
+    } catch (err: unknown) {
+      console.error('Gallery upload error:', err);
+      const isAr = lang === 'ar';
+      let message = isAr ? 'تعذر رفع الصورة.' : 'The photo could not be uploaded.';
+      if (err instanceof ApiError) {
+        switch (err.statusCode) {
+          case 403:
+            message = isAr
+              ? 'معرض الصور غير متاح في باقتك الحالية.'
+              : 'The photo gallery is not included in your current plan.';
+            break;
+          case 409:
+            message = isAr
+              ? 'تغيّرت حالة المعرض منذ آخر تحميل. يرجى المحاولة مرة أخرى.'
+              : 'The gallery changed since last load. Please try again.';
+            break;
+          case 413:
+            message = isAr
+              ? 'حجم الصورة يتجاوز الحد المسموح به (5 MB).'
+              : 'Image exceeds the maximum allowed size (5 MB).';
+            break;
+          case 415:
+            message = isAr
+              ? 'صيغة الصورة غير مدعومة. استخدم JPEG أو PNG أو WebP.'
+              : 'Unsupported image format. Use JPEG, PNG, or WebP.';
+            break;
+          case 503:
+            message = isAr
+              ? 'خدمة تخزين الوسائط غير متاحة حاليًا. حاول لاحقًا.'
+              : 'Media storage is currently unavailable. Please try again later.';
+            break;
+          default:
+            message = err.message || message;
+        }
+      } else if (err instanceof Error && err.message) {
+        message = err.message;
+      }
+      setNotice({ message, error: true });
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';

@@ -18,6 +18,7 @@ export interface PublicGalleryItem {
 export interface PublicTemplateInfo {
   slug: string;
   category: string;
+  previewImageUrl?: string | null;
   config?: Record<string, unknown> | null;
 }
 

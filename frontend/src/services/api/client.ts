@@ -100,6 +100,46 @@ async function request<T>(
   return data as T;
 }
 
+function resolveRawUploadContentType(file: File): string {
+  const normalized = file.type.trim().toLowerCase();
+  if (normalized === 'audio/mp3' || normalized === 'audio/x-mpeg') {
+    return 'audio/mpeg';
+  }
+  if (
+    normalized === 'image/jpeg' ||
+    normalized === 'image/png' ||
+    normalized === 'image/webp' ||
+    normalized === 'audio/mpeg'
+  ) {
+    return normalized;
+  }
+
+  const ext = file.name.trim().toLowerCase().split('.').pop();
+  switch (ext) {
+    case 'jpg':
+    case 'jpeg':
+      return 'image/jpeg';
+    case 'png':
+      return 'image/png';
+    case 'webp':
+      return 'image/webp';
+    case 'mp3':
+      return 'audio/mpeg';
+    default:
+      return file.type || 'application/octet-stream';
+  }
+}
+
+/**
+ * Unwrap the standard API response envelope `{ data }` when present.
+ */
+export function unwrapData<T>(response: unknown): T {
+  if (response && typeof response === 'object' && 'data' in response) {
+    return (response as { data: T }).data;
+  }
+  return response as T;
+}
+
 export const apiClient = {
   get: <T>(endpoint: string, headers?: Record<string, string>) =>
     request<T>(endpoint, { method: 'GET', headers }),
@@ -121,7 +161,11 @@ export const apiClient = {
   put: <T>(endpoint: string, body: unknown) =>
     request<T>(endpoint, { method: 'PUT', body: JSON.stringify(body) }),
   uploadRaw: <T>(endpoint: string, file: File, method: 'POST' | 'PUT') =>
-    request<T>(endpoint, { method, body: file, headers: { 'Content-Type': file.type } }),
+    request<T>(endpoint, {
+      method,
+      body: file,
+      headers: { 'Content-Type': resolveRawUploadContentType(file) },
+    }),
   delete: <T>(endpoint: string, headers?: Record<string, string>) =>
     request<T>(endpoint, { method: 'DELETE', headers }),
 
