@@ -76,6 +76,17 @@ export const authService = {
     return updatedUser;
   },
 
+  /**
+   * Re-fetch the current authenticated user from GET /auth/me and sync stored session
+   */
+  async refreshMe(): Promise<UserProfile | null> {
+    const stored = getStoredAuth();
+    if (!stored?.accessToken) return null;
+    const freshUser = await authApi.getMe();
+    saveStoredAuth({ ...stored, user: freshUser });
+    return freshUser;
+  },
+
   getCurrentUser(): UserProfile | null {
     const auth = getStoredAuth();
     return auth?.user || null;

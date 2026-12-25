@@ -1,4 +1,26 @@
 import { apiClient, unwrapData } from './client';
+import type { UserRole } from '../types';
+
+export interface AdminUserRecord {
+  id: string;
+  name: string | null;
+  phone_number?: string;
+  phoneNumber?: string;
+  email?: string | null;
+  role: UserRole;
+  createdAt?: string;
+  _count?: {
+    events?: number;
+    orders?: number;
+  };
+}
+
+export interface QueryAdminUsersParams {
+  search?: string;
+  role?: UserRole;
+  page?: number;
+  limit?: number;
+}
 
 export type TemplateMediaKind = 'TEMPLATE_IMAGE' | 'COVER_IMAGE' | 'MUSIC';
 
@@ -431,5 +453,56 @@ export const adminApi = {
       dto,
     );
     return unwrapData<TemplateMediaLinks>(res);
+  },
+
+  /**
+   * List platform users (hosts, admins) with search, role filter, and pagination
+   * GET /admin/users
+   */
+  listUsers: async (
+    params?: QueryAdminUsersParams,
+  ): Promise<AdminPaginatedResponse<AdminUserRecord>> => {
+    const query = new URLSearchParams();
+    if (params?.search?.trim()) query.set('search', params.search.trim());
+    if (params?.role) query.set('role', params.role);
+    if (params?.page) query.set('page', String(params.page));
+    if (params?.limit) query.set('limit', String(params.limit));
+    const qs = query.toString() ? `?${query.toString()}` : '';
+    const res = await apiClient.get(`/admin/users${qs}`);
+    const payload = unwrapData<any>(res);
+
+    const items: AdminUserRecord[] = Array.isArray(payload)
+      ? payload
+      : Array.isArray(payload?.data)
+        ? payload.data
+        : Array.isArray(payload?.users)
+          ? payload.users
+          : [];
+
+    const total = payload?.meta?.total ?? payload?.total ?? items.length;
+    const page = params?.page || payload?.meta?.page || 1;
+    const limit = params?.limit || payload?.meta?.limit || (items.length || 15);
+    const totalPages =
+      payload?.meta?.totalPages || Math.ceil(total / (limit || 1)) || 1;
+
+    return {
+      data: items,
+      meta: { total, page, limit, totalPages },
+    };
+  },
+
+  /**
+   * Update a user's system role (SUPER_ADMIN only)
+   * PATCH /admin/users/:id/role
+   */
+  updateUserRole: async (
+    userId: string,
+    role: UserRole,
+  ): Promise<AdminUserRecord> => {
+    const res = await apiClient.patch(
+      `/admin/users/${encodeURIComponent(userId)}/role`,
+      { role },
+    );
+    return unwrapData<AdminUserRecord>(res);
   },
 };

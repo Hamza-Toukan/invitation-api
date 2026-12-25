@@ -13,11 +13,13 @@ interface AuthContextValue {
   user: UserProfile | null;
   isAuthenticated: boolean;
   isAdmin: boolean;
+  isSuperAdmin: boolean;
   sendOtp: (phone: string) => Promise<OtpSendResult>;
   verifyOtp: (phone: string, code: string) => Promise<UserProfile>;
   sendSignupOtp: (phone: string) => Promise<OtpSendResult>;
   verifySignupOtp: (phone: string, code: string) => Promise<UserProfile>;
   updateProfile: (dto: UpdateProfileDto) => Promise<UserProfile>;
+  refreshMe: () => Promise<UserProfile | null>;
   logout: () => void;
 }
 
@@ -62,6 +64,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return updatedUser;
   }, []);
 
+  const refreshMe = useCallback(async () => {
+    const freshUser = await authService.refreshMe();
+    if (freshUser) {
+      setUser(freshUser);
+    }
+    return freshUser;
+  }, []);
+
   const logout = useCallback(() => {
     authService.logout();
     setUser(null);
@@ -72,14 +82,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       isAuthenticated: !!user,
       isAdmin: user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN',
+      isSuperAdmin: user?.role === 'SUPER_ADMIN',
       sendOtp,
       verifyOtp,
       sendSignupOtp,
       verifySignupOtp,
       updateProfile,
+      refreshMe,
       logout,
     }),
-    [user, sendOtp, verifyOtp, sendSignupOtp, verifySignupOtp, updateProfile, logout],
+    [user, sendOtp, verifyOtp, sendSignupOtp, verifySignupOtp, updateProfile, refreshMe, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
