@@ -6,3 +6,4 @@ export * from './guests.api';
 export * from './invitations.api';
 export * from './billing.api';
 export * from './admin.api';
+export * from './templates.api';

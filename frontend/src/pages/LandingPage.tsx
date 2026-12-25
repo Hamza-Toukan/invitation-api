@@ -15,6 +15,7 @@ import {
   type PricingPlan,
   type CouponValidationResponse,
 } from '../services/api/billing.api';
+import { templatesApi, type CatalogTemplate } from '../services/api/templates.api';
 
 import { WHATSAPP_URL as WHATSAPP } from '../config/brand';
 
@@ -173,54 +174,6 @@ const experienceIcons = [
   MapPinIcon,
   CalendarIcon,
   UsersIcon,
-];
-
-const TEMPLATES = [
-  {
-    id: 1,
-    slug: 'amalfi-rose',
-    titleEn: 'Amalfi Rose',
-    titleAr: 'ورد أمالفي',
-    subtitleEn: 'Rose Terrace',
-    subtitleAr: 'شرفة الورد',
-    image: '/templates/romance.jpg',
-  },
-  {
-    id: 2,
-    slug: 'golden-sunset',
-    titleEn: 'Golden Sunset',
-    titleAr: 'الغروب الذهبي',
-    subtitleEn: 'Sunset Glow',
-    subtitleAr: 'توهّج الغروب',
-    image: '/templates/yellow.jpg',
-  },
-  {
-    id: 3,
-    slug: 'soft-blush',
-    titleEn: 'Soft Blush',
-    titleAr: 'الوردي الناعم',
-    subtitleEn: 'Soft Floral',
-    subtitleAr: 'زهور ناعمة',
-    image: '/templates/white%20and%20pink.jpg',
-  },
-  {
-    id: 4,
-    slug: 'pink-floral',
-    titleEn: 'Pink Floral',
-    titleAr: 'الوردي المزهر',
-    subtitleEn: 'Floral Daylight',
-    subtitleAr: 'طابع زهري',
-    image: '/templates/pink.jpg',
-  },
-  {
-    id: 5,
-    slug: 'blue-and-gold',
-    titleEn: 'Blue & Gold',
-    titleAr: 'الأزرق والذهبي',
-    subtitleEn: 'Coastal Elegance',
-    subtitleAr: 'أناقة ساحلية',
-    image: '/templates/gold%20and%20sky.jpg',
-  },
 ];
 
 // Value Section
@@ -513,7 +466,25 @@ function ExperienceSection() {
 // Templates Section
 function TemplatesSection() {
   const { t, lang } = useLang();
+  const isAr = lang === 'ar';
   const ref = useReveal({ group: true });
+  const [catalog, setCatalog] = useState<CatalogTemplate[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    templatesApi
+      .list()
+      .then((items) => {
+        if (active) setCatalog(items.slice(0, 5));
+      })
+      .catch(() => {
+        // Gracefully degrade to the View All card when catalog is unreachable
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <section
       className="section templates"
@@ -553,52 +524,50 @@ function TemplatesSection() {
         tabIndex={0}
       >
         <div className="templates__track container">
-          {TEMPLATES.map((tpl, i) => (
-            <article
-              key={tpl.id}
-              className="template-card reveal"
-              data-reveal
-              role="listitem"
-              style={
-                {
-                  '--reveal-delay': `${(i % 3) * 0.08}s`,
-                } as React.CSSProperties
-              }
-            >
-              <div className="template-card__preview">
-                <picture className="picture-passthrough">
-                  <source
-                    srcSet={tpl.image.replace(/\.jpe?g$/i, '.webp')}
-                    type="image/webp"
-                  />
-                  <img
-                    className="template-card__image"
-                    src={tpl.image}
-                    alt={lang === 'ar' ? tpl.titleAr : tpl.titleEn}
-                    width={590}
-                    height={1146}
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </picture>
-              </div>
-              <div className="template-card__meta">
-                <h3 className="template-card__title">
-                  {lang === 'ar' ? tpl.titleAr : tpl.titleEn}
-                </h3>
-                <p className="template-card__subtitle">
-                  {lang === 'ar' ? tpl.subtitleAr : tpl.subtitleEn}
-                </p>
-              </div>
-              <Btn
-                to="/templates"
-                variant="ghost"
-                className="template-card__action"
+          {catalog.map((tpl, i) => {
+            const title = isAr ? tpl.nameAr : tpl.nameEn;
+            const subtitle = isAr ? tpl.subtitleAr : tpl.subtitleEn;
+            return (
+              <article
+                key={tpl.id}
+                className="template-card reveal"
+                data-reveal
+                role="listitem"
+                style={
+                  {
+                    '--reveal-delay': `${(i % 3) * 0.08}s`,
+                  } as React.CSSProperties
+                }
               >
-                {t.templates.action}
-              </Btn>
-            </article>
-          ))}
+                <div className="template-card__preview">
+                  {tpl.previewImageUrl && (
+                    <img
+                      className="template-card__image"
+                      src={tpl.previewImageUrl}
+                      alt={title}
+                      width={590}
+                      height={1146}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  )}
+                </div>
+                <div className="template-card__meta">
+                  <h3 className="template-card__title">{title}</h3>
+                  {subtitle && (
+                    <p className="template-card__subtitle">{subtitle}</p>
+                  )}
+                </div>
+                <Btn
+                  to="/templates"
+                  variant="ghost"
+                  className="template-card__action"
+                >
+                  {t.templates.action}
+                </Btn>
+              </article>
+            );
+          })}
           <Link
             to="/templates"
             className="template-card template-card--all reveal"
