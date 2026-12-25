@@ -1,5 +1,75 @@
-import { apiClient } from './client';
+import { apiClient, unwrapData } from './client';
 import type { Guest, GuestStatus } from '../types';
+
+export type GuestFollowUpCategory =
+  | 'INVITATION_FOLLOW_UP'
+  | 'AWAITING_RSVP'
+  | 'UNASSIGNED_TABLE';
+
+export type InvitationFollowUpReason =
+  | 'NOT_QUEUED'
+  | 'INVALID_OR_MISSING_PHONE'
+  | 'FAILED'
+  | 'UNKNOWN'
+  | 'SKIPPED';
+
+export type FollowUpDispatchFilter =
+  | 'NOT_QUEUED'
+  | 'QUEUED'
+  | 'SENT'
+  | 'FAILED'
+  | 'UNKNOWN'
+  | 'SKIPPED';
+
+export interface FollowUpDispatch {
+  id: string;
+  attemptId: string;
+  status: string;
+  updatedAt: string;
+  retryable: boolean;
+}
+
+export interface FollowUpGuest {
+  guestId: string;
+  guestName: string;
+  phoneNumber: string | null;
+  rsvpStatus: GuestStatus;
+  tableId: string | null;
+  seatsNeeded: number;
+  invitationReasons: InvitationFollowUpReason[];
+  dispatch: FollowUpDispatch | null;
+}
+
+export interface GuestFollowUpGroup {
+  category: GuestFollowUpCategory;
+  guests: FollowUpGuest[];
+  total: number;
+  hasMore: boolean;
+}
+
+export interface GuestFollowUpCounts {
+  invitationFollowUp: number;
+  awaitingRsvp: number;
+  unassignedTables: number;
+}
+
+export interface GuestFollowUpResponse {
+  counts: GuestFollowUpCounts;
+  groups: GuestFollowUpGroup[];
+  page: number;
+  limit: number;
+  tableSeatingInUse: boolean;
+  whatsappSendingAvailable: boolean;
+}
+
+export interface QueryGuestFollowUpParams {
+  category?: GuestFollowUpCategory;
+  search?: string;
+  rsvpStatus?: GuestStatus;
+  dispatchStatus?: FollowUpDispatchFilter;
+  page?: number;
+  limit?: number;
+}
 
 export interface QueryGuestsParams {
   status?: GuestStatus | 'ALL';
@@ -332,5 +402,43 @@ export const guestsApi = {
         });
       }
     }
+  },
+
+  /**
+   * Read host follow-up lists and event-wide counts
+   * GET /events/:eventId/guests/follow-up
+   */
+  async getFollowUp(
+    eventId: string,
+    params?: QueryGuestFollowUpParams,
+  ): Promise<GuestFollowUpResponse> {
+    const query = new URLSearchParams();
+    if (params?.category) query.set('category', params.category);
+    if (params?.search?.trim()) query.set('search', params.search.trim());
+    if (params?.rsvpStatus) query.set('rsvpStatus', params.rsvpStatus);
+    if (params?.dispatchStatus) query.set('dispatchStatus', params.dispatchStatus);
+    if (params?.page) query.set('page', String(params.page));
+    if (params?.limit) query.set('limit', String(params.limit));
+    const qs = query.toString() ? `?${query.toString()}` : '';
+    const res = await apiClient.get(
+      `/events/${encodeURIComponent(eventId)}/guests/follow-up${qs}`,
+    );
+    return unwrapData<GuestFollowUpResponse>(res);
+  },
+
+  /**
+   * Retry a confirmed failed WhatsApp invitation dispatch
+   * POST /events/:eventId/invitations/whatsapp/:dispatchId/retry
+   */
+  async retryWhatsappDispatch(
+    eventId: string,
+    dispatchId: string,
+    attemptId: string,
+  ): Promise<unknown> {
+    const res = await apiClient.post(
+      `/events/${encodeURIComponent(eventId)}/invitations/whatsapp/${encodeURIComponent(dispatchId)}/retry`,
+      { attemptId },
+    );
+    return unwrapData(res);
   },
 };

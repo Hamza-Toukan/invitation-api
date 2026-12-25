@@ -25,6 +25,7 @@ import { LangSwitch } from '../components/LangSwitch';
 import { Btn } from '../components/Btn';
 import { DraftDesignEditor } from '../components/DraftDesignEditor';
 import { CreateDraftForm } from '../components/CreateDraftForm';
+import { GuestFollowUpPanel } from '../components/GuestFollowUpPanel';
 import {
   DEFAULT_EVENT_TIME_ZONE,
   VENUE_TIME_ZONES,
@@ -1442,6 +1443,8 @@ export function DashboardPage() {
                 ))}
               </div>
             </div>
+
+            <GuestFollowUpPanel eventId={event.id} />
 
             {/* Guest Management Table Section */}
             <section
